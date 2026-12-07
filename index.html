@@ -6,6 +6,8 @@
   <title>Gestão de Atividades — CMAA</title>
   <!-- Biblioteca Oficial MSAL.js 2.x -->
   <script src="https://alcdn.msauth.net/browser/2.38.0/js/msal-browser.min.js"></script>
+  <!-- Biblioteca SheetJS para exportação real em .xlsx -->
+  <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
   <style>
     :root {
       /* Paleta da Identidade CMAA + Fundo Claro */
@@ -117,6 +119,13 @@
     button.secondary:hover { background: #e8edea; border-color: var(--text-muted); box-shadow: none; }
     button.danger { background: var(--danger); color: #fff; }
     button.danger:hover { background: #a81a22; box-shadow: 0 2px 6px rgba(207, 34, 46, 0.25); }
+    button.export-btn {
+      background: linear-gradient(135deg, #1a7f37, #007934);
+      color: #fff;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
 
     /* Cards de Resumo por Bucket na Tela de Atividades */
     .summary-grid {
@@ -491,6 +500,8 @@
             </select>
 
             <input type="text" id="gov-filter-search" placeholder="🔍 Filtrar por nome, setor, status ou motivo..." oninput="renderGovTables()">
+
+            <button type="button" class="export-btn" id="gov-export-excel-btn" onclick="exportGovernanceExcel()">📥 Baixar Excel da Aba</button>
 
             <button type="button" class="secondary" onclick="loadGovernanceData(true)">↻ Atualizar (Forçar Token)</button>
           </div>
@@ -1198,6 +1209,7 @@
       return {
         pillClass: "gov-pill-err",
         pillText: "Falha na atualização",
+        actionHint: "Corrigir falha / Avaliar inativação",
         reason: "A última atualização automática do conjunto de dados falhou no Power BI. Verifique credenciais da fonte de dados, gateway ou erro no modelo/consulta."
       };
     }
@@ -1205,6 +1217,7 @@
       return {
         pillClass: "gov-pill-warn",
         pillText: "Atualização desativada",
+        actionHint: "Avaliar inativação (Atualização desativada)",
         reason: "A atualização agendada desse dataset está desativada no Power BI; os dados exibidos podem estar desatualizados."
       };
     }
@@ -1212,6 +1225,7 @@
       return {
         pillClass: "gov-pill-warn",
         pillText: "Histórico restrito (403)",
+        actionHint: "Validar permissão / Uso com liderança",
         reason: "Não foi possível consultar o histórico de atualizações deste dataset (permissão restrita ou dataset Push/sem histórico de refresh)."
       };
     }
@@ -1219,6 +1233,7 @@
       return {
         pillClass: "gov-pill-warn",
         pillText: "Sem histórico de refresh",
+        actionHint: "Avaliar inativação (Sem histórico)",
         reason: "Não há registro de atualização agendada/recente para o dataset (pode ser dataset Push, upload manual único ou sem histórico disponível)."
       };
     }
@@ -1226,12 +1241,14 @@
       return {
         pillClass: "gov-pill-warn",
         pillText: "Sem atualização há +" + reportItem.inactiveDays + "d",
+        actionHint: "Avaliar inativação (+30 dias sem refresh)",
         reason: "O dashboard está há mais de 30 dias sem atualização de dados. Vale validar se ainda é utilizado ou se o agendamento parou."
       };
     }
     return {
       pillClass: "gov-pill-ok",
       pillText: "Atualizado",
+      actionHint: "Manter ativo",
       reason: "Dashboard ativo e com atualização recente dentro do esperado."
     };
   }
@@ -1241,6 +1258,7 @@
       return {
         pillClass: "gov-pill-neutral",
         pillText: "Fluxo Desativado",
+        actionHint: "Confirmar inativação definitiva",
         reason: "O fluxo está desligado (inativo) no Power Automate; por isso não executa gatilhos nem envia dados no momento."
       };
     }
@@ -1249,6 +1267,7 @@
       return {
         pillClass: "gov-pill-err",
         pillText: "Última execução falhou",
+        actionHint: "Corrigir erro ou inativar fluxo",
         reason: "A execução mais recente terminou com erro (e há " + flowItem.errorCount + " falha(s) nas últimas 25 execuções). Geralmente ocorre por conexão expirada, permissão ou dado inválido." + detail
       };
     }
@@ -1256,6 +1275,7 @@
       return {
         pillClass: "gov-pill-warn",
         pillText: flowItem.errorCount + " erro(s) recentes",
+        actionHint: "Monitorar / Validar necessidade",
         reason: "A última execução teve sucesso, mas houve falha(s) nas últimas 25 execuções. Recomenda-se abrir o histórico do fluxo para checar intermitências."
       };
     }
@@ -1263,12 +1283,14 @@
       return {
         pillClass: "gov-pill-warn",
         pillText: "Sem envio (" + flowItem.lastSuccAgoLabel + ")",
+        actionHint: "Avaliar inativação (Sem execução recente)",
         reason: "O fluxo está ativo e sem erros recentes, mas não registra execução bem-sucedida há mais de 3 dias (pode não ter sido disparado ou depender de evento externo)."
       };
     }
     return {
       pillClass: "gov-pill-ok",
       pillText: "Saudável",
+      actionHint: "Manter ativo",
       reason: "Fluxo ativo, sem falhas recentes e com execuções dentro do período esperado."
     };
   }
@@ -1558,25 +1580,143 @@
     document.getElementById("gov-panel-flow").style.display = isPbi ? "none" : "block";
     document.getElementById("gov-filter-workspace").style.display = isPbi ? "block" : "none";
     document.getElementById("gov-filter-sector").style.display = isPbi ? "none" : "block";
+
+    const exportBtn = document.getElementById("gov-export-excel-btn");
+    if (exportBtn) {
+      exportBtn.innerText = isPbi ? "📥 Baixar Excel (BIs)" : "📥 Baixar Excel (Fluxos)";
+    }
+
     renderGovTables();
   }
 
-  function renderGovTables() {
+  function getFilteredGovPbi() {
     const term = (document.getElementById("gov-filter-search").value || "").toLowerCase().trim();
     const selectedWs = document.getElementById("gov-filter-workspace").value;
-    const selectedSector = document.getElementById("gov-filter-sector").value;
 
-    const tbodyPbi = document.getElementById("gov-tbody-pbi");
-    const filteredPbi = govPbiReports.filter(r => {
+    return govPbiReports.filter(r => {
       if (selectedWs && r.workspace !== selectedWs) return false;
       if (!term) return true;
       return (
         r.name.toLowerCase().indexOf(term) !== -1 ||
         r.workspace.toLowerCase().indexOf(term) !== -1 ||
         r.motivation.pillText.toLowerCase().indexOf(term) !== -1 ||
-        r.motivation.reason.toLowerCase().indexOf(term) !== -1
+        r.motivation.reason.toLowerCase().indexOf(term) !== -1 ||
+        r.motivation.actionHint.toLowerCase().indexOf(term) !== -1
       );
     });
+  }
+
+  function getFilteredGovFlows() {
+    const term = (document.getElementById("gov-filter-search").value || "").toLowerCase().trim();
+    const selectedSector = document.getElementById("gov-filter-sector").value;
+
+    return govFlows.filter(f => {
+      if (selectedSector && f.sector !== selectedSector) return false;
+      if (!term) return true;
+      return (
+        f.name.toLowerCase().indexOf(term) !== -1 ||
+        f.sector.toLowerCase().indexOf(term) !== -1 ||
+        f.environment.toLowerCase().indexOf(term) !== -1 ||
+        f.state.toLowerCase().indexOf(term) !== -1 ||
+        f.motivation.pillText.toLowerCase().indexOf(term) !== -1 ||
+        f.motivation.reason.toLowerCase().indexOf(term) !== -1 ||
+        f.motivation.actionHint.toLowerCase().indexOf(term) !== -1
+      );
+    });
+  }
+
+  function exportGovernanceExcel() {
+    const todayStr = new Date().toISOString().slice(0, 10);
+    const isPbi = govActiveSubTab === "pbi";
+
+    let rows = [];
+    let sheetName = "";
+    let fileName = "";
+
+    if (isPbi) {
+      const items = getFilteredGovPbi();
+      if (!items.length) {
+        alert("Não há dashboards Power BI visíveis com os filtros atuais para exportar.");
+        return;
+      }
+      sheetName = "Dashboards BI";
+      fileName = `CMAA_Governanca_BI_${todayStr}.xlsx`;
+      rows = items.map(r => ({
+        "Dashboard / Relatório": r.name,
+        "Workspace": r.workspace,
+        "Seu Acesso": r.role,
+        "Dataset Configurado Por": r.configuredBy,
+        "Última Atualização": r.lastActivity,
+        "Status Refresh": r.refreshStatus,
+        "Tempo Inativo": r.inactivityLabel,
+        "Dias Sem Atualização": r.inactiveDays === 999 ? "Sem registro" : r.inactiveDays,
+        "Status / Diagnóstico": r.motivation.pillText,
+        "Sugestão p/ Liderança": r.motivation.actionHint,
+        "Observação / Motivação": r.motivation.reason,
+        "Link": r.webUrl
+      }));
+    } else {
+      const items = getFilteredGovFlows();
+      if (!items.length) {
+        alert("Não há fluxos Power Automate visíveis com os filtros atuais para exportar.");
+        return;
+      }
+      sheetName = "Fluxos Power Automate";
+      fileName = `CMAA_Governanca_Fluxos_${todayStr}.xlsx`;
+      rows = items.map(f => ({
+        "Setor - Fluxo": f.name,
+        "Setor": f.sector,
+        "Ambiente": f.environment,
+        "Propriedade": f.ownership,
+        "Status Atual": f.state,
+        "Qtd. Erros (Últ. 25)": f.errorCount,
+        "Último Sucesso": f.lastSuccAgoLabel,
+        "Saúde / Diagnóstico": f.motivation.pillText,
+        "Sugestão p/ Liderança": f.motivation.actionHint,
+        "Observação / Motivação": f.motivation.reason
+      }));
+    }
+
+    if (typeof XLSX !== "undefined" && XLSX.utils) {
+      const wb = XLSX.utils.book_new();
+      const ws = XLSX.utils.json_to_sheet(rows);
+
+      const headers = Object.keys(rows[0]);
+      ws["!cols"] = headers.map(h => {
+        const maxLen = Math.max(
+          h.length,
+          ...rows.map(row => String(row[h] ?? "").length)
+        );
+        return { wch: Math.min(Math.max(maxLen + 3, 14), 55) };
+      });
+
+      XLSX.utils.book_append_sheet(wb, ws, sheetName);
+      XLSX.writeFile(wb, fileName);
+      return;
+    }
+
+    // Fallback CSV compatível com Excel caso a biblioteca XLSX não tenha carregado
+    const headers = Object.keys(rows[0]);
+    const csvLines = [
+      headers.map(h => `"${String(h).replace(/"/g, '""')}"`).join(";"),
+      ...rows.map(row =>
+        headers.map(h => `"${String(row[h] ?? "").replace(/"/g, '""')}"`).join(";")
+      )
+    ];
+    const blob = new Blob(["\uFEFF" + csvLines.join("\n")], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = fileName.replace(/\.xlsx$/, ".csv");
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+  }
+
+  function renderGovTables() {
+    const tbodyPbi = document.getElementById("gov-tbody-pbi");
+    const filteredPbi = getFilteredGovPbi();
 
     if (!filteredPbi.length) {
       tbodyPbi.innerHTML = '<tr><td colspan="6" class="gov-empty">Nenhum dashboard Power BI encontrado para o filtro selecionado.</td></tr>';
@@ -1600,17 +1740,7 @@
     }
 
     const tbodyFlow = document.getElementById("gov-tbody-flow");
-    const filteredFlows = govFlows.filter(f => {
-      if (selectedSector && f.sector !== selectedSector) return false;
-      if (!term) return true;
-      return (
-        f.name.toLowerCase().indexOf(term) !== -1 ||
-        f.sector.toLowerCase().indexOf(term) !== -1 ||
-        f.environment.toLowerCase().indexOf(term) !== -1 ||
-        f.motivation.pillText.toLowerCase().indexOf(term) !== -1 ||
-        f.motivation.reason.toLowerCase().indexOf(term) !== -1
-      );
-    });
+    const filteredFlows = getFilteredGovFlows();
 
     if (!filteredFlows.length) {
       tbodyFlow.innerHTML = '<tr><td colspan="6" class="gov-empty">Nenhum fluxo Power Automate encontrado para o filtro selecionado.</td></tr>';
