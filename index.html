@@ -3,278 +3,825 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Gestão de Atividades — CMAA</title>
+  <title>Service Desk G&G — CMAA</title>
   <!-- Biblioteca Oficial MSAL.js 2.x -->
   <script src="https://alcdn.msauth.net/browser/2.38.0/js/msal-browser.min.js"></script>
   <!-- Biblioteca SheetJS para exportação real em .xlsx -->
   <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
   <style>
     :root {
-      /* Paleta da Identidade CMAA + Fundo Claro */
-      --bg-main: #f4f6f5;
-      --bg-card: #ffffff;
-      --bg-sidebar: #ffffff;
-      --border: #d5ddd8;
-      --text-main: #1f2421;
-      --text-muted: #5a655e;
-      
-      /* Cores da Logo CMAA */
-      --cmaa-green-dark: #007934;
-      --cmaa-green-mid: #3a9d38;
+      /* Tokens SaaS Service Desk + Identidade CMAA */
+      --bg-canvas: #f2f4f7;
+      --bg-surface: #ffffff;
+      --bg-subtle: #f8fafc;
+      --sidebar-bg: #1e2923;
+      --sidebar-hover: #2a3931;
+      --sidebar-active: #007934;
+
+      --border-light: #e2e8f0;
+      --border-strong: #cbd5e1;
+
+      --text-primary: #0f172a;
+      --text-secondary: #475569;
+      --text-muted: #64748b;
+
+      /* Cores Corporativas CMAA */
+      --cmaa-green: #007934;
+      --cmaa-green-hover: #00612a;
       --cmaa-lime: #8cc63f;
-      --cmaa-charcoal: #2b2b2b;
-      
-      --accent: var(--cmaa-green-dark);
-      --accent-hover: #005e28;
-      --success: #1a7f37;
-      --warning: #b07800;
-      --danger: #cf222e;
-      --shadow: 0 2px 6px rgba(0, 0, 0, 0.06);
+
+      /* Status Semânticos */
+      --status-ok-bg: #dcfce7;
+      --status-ok-text: #15803d;
+      --status-ok-border: #86efac;
+
+      --status-warn-bg: #fef3c7;
+      --status-warn-text: #b45309;
+      --status-warn-border: #fcd34d;
+
+      --status-late-bg: #fee2e2;
+      --status-late-text: #b91c1c;
+      --status-late-border: #fca5a5;
+
+      --status-info-bg: #e0f2fe;
+      --status-info-text: #0369a1;
+
+      --radius-sm: 4px;
+      --radius-md: 6px;
+      --radius-lg: 8px;
+      --shadow-xs: 0 1px 2px rgba(15, 23, 42, 0.05);
+      --shadow-sm: 0 1px 3px rgba(15, 23, 42, 0.08), 0 1px 2px rgba(15, 23, 42, 0.04);
     }
 
-    * { box-sizing: border-box; font-family: 'Segoe UI', system-ui, sans-serif; }
-    body { background: var(--bg-main); color: var(--text-main); margin: 0; padding: 0; height: 100vh; overflow: hidden; }
+    * {
+      box-sizing: border-box;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, Helvetica, Arial, sans-serif;
+    }
+
+    body {
+      background: var(--bg-canvas);
+      color: var(--text-primary);
+      margin: 0;
+      padding: 0;
+      height: 100vh;
+      overflow: hidden;
+      font-size: 13px;
+      -webkit-font-smoothing: antialiased;
+    }
 
     /* --- TELA 1: LOGIN --- */
     #login-screen {
-      display: flex; flex-direction: column; align-items: center; justify-content: center;
-      height: 100vh; background: var(--bg-main); gap: 20px; text-align: center; padding: 20px;
-      border-top: 6px solid;
-      border-image: linear-gradient(90deg, var(--cmaa-lime), var(--cmaa-green-dark)) 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      height: 100vh;
+      background: var(--bg-canvas);
+      padding: 20px;
+      border-top: 3px solid var(--cmaa-green);
     }
     .login-card {
-      background: var(--bg-card); padding: 40px 36px; border-radius: 12px;
-      border: 1px solid var(--border); box-shadow: 0 8px 24px rgba(0,0,0,0.08);
-      display: flex; flex-direction: column; align-items: center; gap: 16px; max-width: 420px; width: 100%;
+      background: var(--bg-surface);
+      padding: 36px 32px;
+      border-radius: var(--radius-lg);
+      border: 1px solid var(--border-light);
+      box-shadow: var(--shadow-sm);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 14px;
+      max-width: 380px;
+      width: 100%;
+      text-align: center;
     }
-    .login-logo { max-width: 200px; height: auto; }
-    #login-screen h1 { font-size: 1.5rem; margin: 4px 0 0 0; color: var(--cmaa-charcoal); }
-    #login-screen p { color: var(--text-muted); font-size: 0.95rem; margin: 0 0 8px 0; line-height: 1.5; }
+    .login-logo { max-width: 165px; height: auto; margin-bottom: 4px; }
+    #login-screen h1 { font-size: 1.25rem; font-weight: 600; margin: 0; color: var(--text-primary); }
+    #login-screen p { color: var(--text-secondary); font-size: 0.85rem; margin: 0 0 8px 0; line-height: 1.5; }
 
-    /* --- TELA 2: LAYOUT PRINCIPAL (APP) --- */
-    #app-screen { display: none; height: 100vh; width: 100vw; }
-    
-    /* Menu Lateral */
-    aside {
-      width: 280px; background: var(--bg-sidebar); border-right: 1px solid var(--border);
-      display: flex; flex-direction: column; padding: 20px; gap: 16px; overflow-y: auto; flex-shrink: 0;
-    }
-    .sidebar-brand {
-      display: flex; flex-direction: column; align-items: center; padding-bottom: 16px;
-      border-bottom: 1px solid var(--border); gap: 10px;
-    }
-    .sidebar-logo { max-width: 150px; height: auto; }
-    aside h2 { font-size: 0.95rem; text-transform: uppercase; letter-spacing: 0.5px; margin: 0; color: var(--text-muted); }
-    
-    .menu-list { display: flex; flex-direction: column; gap: 6px; }
-    .menu-item {
-      padding: 10px 12px; border-radius: 6px; cursor: pointer; font-size: 0.9rem; color: var(--text-muted);
-      transition: 0.2s; border: 1px solid transparent; text-align: left; background: transparent; width: 100%;
-      font-weight: 500; display: flex; align-items: center; gap: 8px;
-    }
-    .menu-item:hover { background: #edf3ef; color: var(--text-main); }
-    .menu-item.active {
-      background: rgba(0, 121, 52, 0.1); color: var(--cmaa-green-dark);
-      border-color: rgba(0, 121, 52, 0.3); font-weight: 600;
-      border-left: 4px solid var(--cmaa-green-dark);
+    /* --- TELA 2: APP SHELL (SAAS SERVICE DESK) --- */
+    #app-screen {
+      display: none;
+      height: 100vh;
+      width: 100vw;
     }
 
-    /* Conteúdo Principal */
-    .main-content { flex: 1; display: flex; flex-direction: column; overflow: hidden; }
-    
-    header {
-      background: var(--bg-card); border-bottom: 1px solid var(--border); padding: 14px 24px;
-      display: flex; justify-content: space-between; align-items: center; box-shadow: var(--shadow);
-      border-top: 4px solid;
-      border-image: linear-gradient(90deg, var(--cmaa-lime), var(--cmaa-green-dark)) 1;
+    /* Barra Lateral Compacta (Estilo InfraDesk) */
+    aside.rail-sidebar {
+      width: 56px;
+      background: var(--sidebar-bg);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 10px 0;
+      gap: 8px;
+      flex-shrink: 0;
+      z-index: 20;
     }
-    .user-info { font-size: 0.85rem; color: var(--text-muted); }
-
-    .content-body { flex: 1; padding: 24px; overflow-y: auto; display: flex; flex-direction: column; gap: 24px; }
-
-    .view-container { display: none; flex-direction: column; gap: 24px; }
-    .view-container.active { display: flex; }
-
-    /* Barra de Ações e Filtros */
-    .controls {
-      display: flex; gap: 12px; background: var(--bg-card); padding: 16px; border-radius: 8px;
-      border: 1px solid var(--border); box-shadow: var(--shadow); align-items: center; flex-wrap: wrap;
+    .rail-brand {
+      width: 36px;
+      height: 36px;
+      border-radius: var(--radius-md);
+      background: #2b3a32;
+      color: #ffffff;
+      font-weight: 700;
+      font-size: 12px;
+      letter-spacing: 0.5px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin-bottom: 8px;
+      border: 1px solid rgba(255,255,255,0.1);
     }
-    input[type="text"], input[type="date"], select, textarea {
-      background: #f8faf9; color: var(--text-main); border: 1px solid var(--border);
-      padding: 8px 12px; border-radius: 6px; outline: none; font-size: 0.9rem; width: 100%;
+    .rail-nav {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      width: 100%;
+      align-items: center;
     }
-    input[type="text"]:focus, select:focus, textarea:focus { border-color: var(--cmaa-green-dark); }
-    input[type="text"] { flex: 1; min-width: 200px; }
-    textarea { resize: vertical; min-height: 110px; }
-
-    /* Botões */
-    button {
-      background: linear-gradient(135deg, var(--cmaa-green-mid), var(--cmaa-green-dark));
-      color: #fff; border: none; padding: 9px 18px;
-      border-radius: 6px; cursor: pointer; font-weight: 600; transition: 0.2s; font-size: 0.9rem;
+    .rail-btn {
+      width: 38px;
+      height: 38px;
+      border-radius: var(--radius-md);
+      background: transparent;
+      border: none;
+      color: #94a3b8;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      position: relative;
+      padding: 0;
+      transition: background 0.15s, color 0.15s;
     }
-    button:hover { background: var(--accent-hover); box-shadow: 0 2px 6px rgba(0, 121, 52, 0.25); }
-    button.secondary { background: #f4f6f5; border: 1px solid var(--border); color: var(--cmaa-charcoal); }
-    button.secondary:hover { background: #e8edea; border-color: var(--text-muted); box-shadow: none; }
-    button.danger { background: var(--danger); color: #fff; }
-    button.danger:hover { background: #a81a22; box-shadow: 0 2px 6px rgba(207, 34, 46, 0.25); }
-    button.export-btn {
-      background: linear-gradient(135deg, #1a7f37, #007934);
+    .rail-btn:hover {
+      background: var(--sidebar-hover);
+      color: #ffffff;
+      box-shadow: none;
+    }
+    .rail-btn.active {
+      background: var(--sidebar-active);
+      color: #ffffff;
+    }
+    .rail-btn svg {
+      width: 18px;
+      height: 18px;
+      stroke-width: 1.9;
+    }
+    .rail-btn::after {
+      content: attr(data-tooltip);
+      position: absolute;
+      left: 50px;
+      background: #0f172a;
       color: #fff;
+      font-size: 11px;
+      font-weight: 500;
+      padding: 5px 9px;
+      border-radius: var(--radius-sm);
+      white-space: nowrap;
+      opacity: 0;
+      pointer-events: none;
+      transform: translateX(-4px);
+      transition: opacity 0.15s, transform 0.15s;
+      box-shadow: var(--shadow-sm);
+      z-index: 100;
+    }
+    .rail-btn:hover::after {
+      opacity: 1;
+      transform: translateX(0);
+    }
+
+    /* Área Principal */
+    .main-wrapper {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      min-width: 0;
+    }
+
+    /* Topbar Institucional */
+    header.topbar {
+      height: 48px;
+      background: var(--bg-surface);
+      border-bottom: 1px solid var(--border-light);
+      padding: 0 20px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-shrink: 0;
+    }
+    .topbar-left {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .topbar-logo {
+      height: 22px;
+      width: auto;
+    }
+    .topbar-divider {
+      width: 1px;
+      height: 18px;
+      background: var(--border-light);
+    }
+    .topbar-title {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text-primary);
+      margin: 0;
+    }
+    .topbar-right {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+    .user-badge {
+      font-size: 12px;
+      color: var(--text-secondary);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .btn-ghost-sm {
+      background: transparent;
+      border: 1px solid var(--border-light);
+      color: var(--text-secondary);
+      padding: 4px 10px;
+      border-radius: var(--radius-sm);
+      font-size: 12px;
+      font-weight: 500;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+    .btn-ghost-sm:hover {
+      background: var(--bg-subtle);
+      color: var(--text-primary);
+      box-shadow: none;
+    }
+
+    /* Sub-header de Abas Superiores (Estilo InfraDesk) */
+    .subnav-bar {
+      background: var(--bg-surface);
+      border-bottom: 1px solid var(--border-light);
+      padding: 0 20px;
+      height: 42px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-shrink: 0;
+    }
+    .subnav-tabs {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .subnav-pill {
+      background: transparent;
+      border: none;
+      color: var(--text-secondary);
+      font-size: 12.5px;
+      font-weight: 500;
+      padding: 6px 12px;
+      border-radius: 16px;
+      cursor: pointer;
       display: inline-flex;
       align-items: center;
       gap: 6px;
     }
+    .subnav-pill:hover {
+      background: var(--bg-subtle);
+      color: var(--text-primary);
+      box-shadow: none;
+    }
+    .subnav-pill.active {
+      background: rgba(0, 121, 52, 0.1);
+      color: var(--cmaa-green);
+      font-weight: 600;
+    }
+    .subnav-counter {
+      background: #e2e8f0;
+      color: var(--text-primary);
+      font-size: 10.5px;
+      font-weight: 700;
+      padding: 1px 6px;
+      border-radius: 10px;
+    }
+    .subnav-pill.active .subnav-counter {
+      background: var(--cmaa-green);
+      color: #ffffff;
+    }
 
-    /* Cards de Resumo por Bucket na Tela de Atividades */
-    .summary-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+    /* Área de Conteúdo Rolável */
+    .workspace-body {
+      flex: 1;
+      padding: 16px 20px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .view-container {
+      display: none;
+      flex-direction: column;
+      gap: 16px;
+    }
+    .view-container.active {
+      display: flex;
+    }
+
+    /* Barra de Filtros Estruturada (Padrão Service Desk) */
+    .filter-panel {
+      background: var(--bg-surface);
+      border: 1px solid var(--border-light);
+      border-radius: var(--radius-md);
+      padding: 12px 16px;
+      box-shadow: var(--shadow-xs);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-end;
       gap: 12px;
     }
-    .summary-card {
-      background: var(--bg-card);
-      border: 1px solid var(--border);
-      border-radius: 8px;
-      padding: 14px 16px;
-      box-shadow: var(--shadow);
+    .filter-field {
       display: flex;
       flex-direction: column;
       gap: 4px;
-      border-top: 3px solid var(--cmaa-green-dark);
+      min-width: 170px;
     }
-    .summary-card-title {
-      font-size: 0.8rem;
-      color: var(--text-muted);
-      text-transform: uppercase;
+    .filter-field.grow {
+      flex: 1;
+      min-width: 240px;
+    }
+    .filter-field label {
+      font-size: 11px;
       font-weight: 600;
+      color: var(--text-secondary);
+    }
+
+    input[type="text"], input[type="date"], select, textarea {
+      background: var(--bg-surface);
+      color: var(--text-primary);
+      border: 1px solid var(--border-strong);
+      padding: 6px 10px;
+      border-radius: var(--radius-sm);
+      outline: none;
+      font-size: 12.5px;
+      height: 32px;
+      width: 100%;
+      transition: border-color 0.15s;
+    }
+    textarea {
+      height: auto;
+      min-height: 96px;
+      resize: vertical;
+    }
+    input[type="text"]:focus, input[type="date"]:focus, select:focus, textarea:focus {
+      border-color: var(--cmaa-green);
+      box-shadow: 0 0 0 2px rgba(0, 121, 52, 0.12);
+    }
+
+    /* Botões SaaS */
+    button.btn-primary {
+      background: var(--cmaa-green);
+      color: #ffffff;
+      border: 1px solid var(--cmaa-green);
+      padding: 0 14px;
+      height: 32px;
+      border-radius: var(--radius-sm);
+      font-size: 12.5px;
+      font-weight: 500;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      white-space: nowrap;
+    }
+    button.btn-primary:hover {
+      background: var(--cmaa-green-hover);
+    }
+    button.btn-secondary {
+      background: var(--bg-surface);
+      color: var(--text-primary);
+      border: 1px solid var(--border-strong);
+      padding: 0 12px;
+      height: 32px;
+      border-radius: var(--radius-sm);
+      font-size: 12.5px;
+      font-weight: 500;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      white-space: nowrap;
+    }
+    button.btn-secondary:hover {
+      background: var(--bg-subtle);
+    }
+    button.btn-icon-sq {
+      width: 32px;
+      height: 32px;
+      padding: 0;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border-strong);
+      background: var(--bg-surface);
+      color: var(--text-secondary);
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+    button.btn-icon-sq:hover, button.btn-icon-sq.active {
+      background: rgba(0, 121, 52, 0.08);
+      border-color: var(--cmaa-green);
+      color: var(--cmaa-green);
+    }
+    button.btn-danger {
+      background: #dc2626;
+      color: #fff;
+      border: 1px solid #dc2626;
+      padding: 0 12px;
+      height: 32px;
+      border-radius: var(--radius-sm);
+      font-size: 12.5px;
+      font-weight: 500;
+      cursor: pointer;
+    }
+    button.btn-danger:hover {
+      background: #b91c1c;
+    }
+
+    /* Strip de Métricas Compactas */
+    .kpi-strip {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      gap: 10px;
+    }
+    .kpi-box {
+      background: var(--bg-surface);
+      border: 1px solid var(--border-light);
+      border-radius: var(--radius-md);
+      padding: 10px 14px;
+      box-shadow: var(--shadow-xs);
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+    .kpi-box-label {
+      font-size: 11px;
+      color: var(--text-muted);
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.3px;
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
     }
-    .summary-card-value {
-      font-size: 1.4rem;
+    .kpi-box-value {
+      font-size: 18px;
       font-weight: 700;
-      color: var(--cmaa-charcoal);
+      color: var(--text-primary);
+    }
+    .kpi-box.accent-green { border-left: 3px solid var(--cmaa-green); }
+    .kpi-box.accent-red { border-left: 3px solid #dc2626; }
+    .kpi-box.accent-warn { border-left: 3px solid #d97706; }
+
+    /* Seções Temporais / Grupos */
+    .section-block {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .section-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding-bottom: 6px;
+      border-bottom: 1px solid var(--border-light);
+    }
+    .section-title {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text-primary);
+      margin: 0;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .section-count {
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--text-secondary);
+      background: #e2e8f0;
+      padding: 1px 8px;
+      border-radius: 10px;
     }
 
-    /* Seções de Tempo */
-    .time-section { display: flex; flex-direction: column; gap: 12px; }
-    .time-section h3 {
-      font-size: 1rem; margin: 0; padding-bottom: 8px; border-bottom: 2px solid var(--border);
-      color: var(--cmaa-charcoal); display: flex; align-items: center; justify-content: space-between;
-    }
-    .count-pill {
-      font-size: 0.75rem; background: #e6ece8; color: var(--cmaa-charcoal);
-      padding: 2px 10px; border-radius: 12px; font-weight: 600;
-    }
-    
-    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 16px; }
-    
-    /* Cards de Tarefas */
-    .card {
-      background: var(--bg-card); border: 1px solid var(--border); border-radius: 8px;
-      padding: 16px; display: flex; flex-direction: column; justify-content: space-between; gap: 12px;
-      box-shadow: var(--shadow); transition: transform 0.2s;
-      border-left: 4px solid var(--cmaa-charcoal);
-    }
-    .card:hover { transform: translateY(-2px); }
-    .card.semaforo-ok { border-left: 4px solid var(--success); }
-    .card.semaforo-warn { border-left: 4px solid var(--warning); }
-    .card.semaforo-late { border-left: 4px solid var(--danger); }
-
-    .card-header { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
-    .task-title { font-weight: 600; font-size: 0.95rem; margin: 0; line-height: 1.4; color: var(--text-main); }
-    
-    .badge {
-      font-size: 0.7rem; padding: 3px 8px; border-radius: 12px;
-      background: rgba(0, 121, 52, 0.12); color: var(--cmaa-green-dark); white-space: nowrap; font-weight: 600;
-    }
-    .badge.progress { background: rgba(140, 198, 63, 0.25); color: #4b7312; }
-    .badge.pending { background: rgba(43, 43, 43, 0.1); color: var(--cmaa-charcoal); }
-
-    .meta { font-size: 0.8rem; color: var(--text-muted); display: flex; flex-direction: column; gap: 4px; }
-    .actions { display: flex; gap: 8px; padding-top: 10px; border-top: 1px solid var(--border); }
-    .actions button { flex: 1; font-size: 0.78rem; padding: 6px 8px; }
-
-    /* Dashboard do Semáforo */
-    .semaforo-kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 16px; margin-bottom: 16px; }
-    .semaforo-kpi {
-      background: var(--bg-card); border: 1px solid var(--border); border-radius: 8px;
-      padding: 16px; box-shadow: var(--shadow); display: flex; flex-direction: column; gap: 6px;
-    }
-    .semaforo-kpi.red { border-top: 4px solid var(--danger); }
-    .semaforo-kpi.yellow { border-top: 4px solid var(--warning); }
-    .semaforo-kpi.green { border-top: 4px solid var(--success); }
-    .semaforo-kpi span:first-child { font-size: 0.8rem; color: var(--text-muted); text-transform: uppercase; font-weight: 600; }
-    .semaforo-kpi span:last-child { font-size: 1.6rem; font-weight: 700; color: var(--cmaa-charcoal); }
-
-    
-    /* --- GOVERNANÇA POWER BI & POWER AUTOMATE (PRESERVANDO TEMPLATE CMAA) --- */
-    .gov-alert-box {
-      background: rgba(207, 34, 46, 0.08);
-      border: 1px solid rgba(207, 34, 46, 0.35);
-      color: var(--danger);
-      padding: 12px 16px;
-      border-radius: 8px;
-      font-size: 0.88rem;
-      line-height: 1.45;
-    }
-    .gov-alert-box strong { display: block; margin-bottom: 4px; }
-    .gov-alert-box ul { margin: 4px 0 0 18px; color: var(--cmaa-charcoal); }
-
-    .gov-kpi-grid {
+    /* Grade de Cards de Chamado (Estilo InfraDesk) */
+    .tickets-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
-      gap: 14px;
+      grid-template-columns: repeat(auto-fill, minmax(305px, 1fr));
+      gap: 12px;
     }
-    .gov-kpi-card {
-      background: var(--bg-card);
-      border: 1px solid var(--border);
-      border-radius: 8px;
-      padding: 14px 16px;
-      box-shadow: var(--shadow);
+
+    /* Modo Kanban por Bucket */
+    .kanban-board {
+      display: flex;
+      gap: 14px;
+      overflow-x: auto;
+      padding-bottom: 12px;
+      align-items: flex-start;
+    }
+    .kanban-col {
+      min-width: 310px;
+      max-width: 310px;
+      background: #eaedf1;
+      border: 1px solid var(--border-light);
+      border-radius: var(--radius-md);
+      padding: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .kanban-col-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 2px 4px;
+      font-weight: 600;
+      font-size: 12.5px;
+      color: var(--text-primary);
+    }
+    .kanban-col-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    /* Card de Chamado Individual */
+    .ticket-card {
+      background: var(--bg-surface);
+      border: 1px solid var(--border-light);
+      border-radius: var(--radius-md);
+      padding: 12px 14px;
+      box-shadow: var(--shadow-xs);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      transition: border-color 0.15s, box-shadow 0.15s;
+    }
+    .ticket-card:hover {
+      border-color: var(--border-strong);
+      box-shadow: var(--shadow-sm);
+    }
+    .ticket-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 10px;
+    }
+    .ticket-id-line {
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--cmaa-green);
+      margin-bottom: 2px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .ticket-title {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text-primary);
+      margin: 0;
+      line-height: 1.35;
+    }
+    .requester-avatar {
+      width: 30px;
+      height: 30px;
+      border-radius: 50%;
+      border: 1.5px solid var(--cmaa-green);
+      background: rgba(0, 121, 52, 0.08);
+      color: var(--cmaa-green);
+      font-size: 11px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .ticket-meta-list {
       display: flex;
       flex-direction: column;
       gap: 4px;
-      border-top: 3px solid var(--cmaa-green-dark);
+      font-size: 12px;
+      color: var(--text-secondary);
     }
-    .gov-kpi-card.warn { border-top-color: var(--warning); }
-    .gov-kpi-card.err { border-top-color: var(--danger); }
-    .gov-kpi-label {
-      font-size: 0.78rem;
+    .ticket-meta-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .ticket-meta-row svg {
+      width: 13px;
+      height: 13px;
       color: var(--text-muted);
-      text-transform: uppercase;
-      font-weight: 600;
-    }
-    .gov-kpi-val {
-      font-size: 1.55rem;
-      font-weight: 700;
-      color: var(--cmaa-charcoal);
-    }
-    .gov-kpi-sub {
-      font-size: 0.78rem;
-      color: var(--cmaa-green-dark);
+      flex-shrink: 0;
     }
 
-    .gov-subtabs {
+    .ticket-badges {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      align-items: center;
+    }
+    .tag-pill {
+      font-size: 11px;
+      font-weight: 600;
+      padding: 2px 8px;
+      border-radius: 12px;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+    .tag-ok { background: var(--status-ok-bg); color: var(--status-ok-text); }
+    .tag-warn { background: var(--status-warn-bg); color: var(--status-warn-text); }
+    .tag-late { background: var(--status-late-bg); color: var(--status-late-text); }
+    .tag-info { background: var(--status-info-bg); color: var(--status-info-text); }
+    .tag-neutral { background: #f1f5f9; color: var(--text-secondary); }
+
+    .ticket-footer {
       display: flex;
       gap: 8px;
-      flex-wrap: wrap;
+      padding-top: 8px;
+      border-top: 1px solid var(--border-light);
     }
-    .gov-subtab.active {
-      background: rgba(0, 121, 52, 0.12);
-      color: var(--cmaa-green-dark);
-      border-color: var(--cmaa-green-dark);
-      font-weight: 700;
+    .ticket-footer button {
+      flex: 1;
+      height: 28px;
+      font-size: 11.5px;
     }
 
+    /* --- TELA DE CALENDÁRIO DE PRAZOS MÁXIMOS --- */
+    .calendar-toolbar {
+      background: var(--bg-surface);
+      border: 1px solid var(--border-light);
+      border-radius: var(--radius-md);
+      padding: 10px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 12px;
+      box-shadow: var(--shadow-xs);
+    }
+    .calendar-nav {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .calendar-month-label {
+      font-size: 15px;
+      font-weight: 600;
+      color: var(--text-primary);
+      min-width: 170px;
+      text-align: center;
+      text-transform: capitalize;
+    }
+    .calendar-legend {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      font-size: 11.5px;
+      color: var(--text-secondary);
+    }
+    .legend-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      display: inline-block;
+      margin-right: 4px;
+    }
+
+    .calendar-wrapper {
+      background: var(--bg-surface);
+      border: 1px solid var(--border-light);
+      border-radius: var(--radius-md);
+      box-shadow: var(--shadow-xs);
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+    .calendar-weekdays {
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      background: var(--bg-subtle);
+      border-bottom: 1px solid var(--border-light);
+    }
+    .calendar-weekday {
+      padding: 8px 10px;
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      color: var(--text-secondary);
+      text-align: center;
+      border-right: 1px solid var(--border-light);
+    }
+    .calendar-weekday:last-child { border-right: none; }
+
+    .calendar-grid {
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+    }
+    .calendar-day {
+      min-height: 122px;
+      border-right: 1px solid var(--border-light);
+      border-bottom: 1px solid var(--border-light);
+      padding: 6px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      background: var(--bg-surface);
+    }
+    .calendar-day:nth-child(7n) { border-right: none; }
+    .calendar-day.outside {
+      background: #f8fafc;
+      color: #94a3b8;
+    }
+    .calendar-day.today {
+      background: rgba(0, 121, 52, 0.03);
+    }
+    .calendar-day-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 2px;
+    }
+    .calendar-day-num {
+      font-size: 11.5px;
+      font-weight: 600;
+      width: 22px;
+      height: 22px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 50%;
+    }
+    .calendar-day.today .calendar-day-num {
+      background: var(--cmaa-green);
+      color: #ffffff;
+    }
+    .calendar-day-count {
+      font-size: 10px;
+      color: var(--text-muted);
+      font-weight: 600;
+    }
+    .calendar-events {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      max-height: 92px;
+      overflow-y: auto;
+    }
+    .cal-event {
+      font-size: 11px;
+      padding: 3px 6px;
+      border-radius: 3px;
+      cursor: pointer;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      border-left: 3px solid transparent;
+      font-weight: 500;
+      transition: filter 0.1s;
+    }
+    .cal-event:hover { filter: brightness(0.96); }
+    .cal-event.late { background: var(--status-late-bg); color: var(--status-late-text); border-left-color: #dc2626; }
+    .cal-event.warn { background: var(--status-warn-bg); color: var(--status-warn-text); border-left-color: #d97706; }
+    .cal-event.ok { background: var(--status-ok-bg); color: var(--status-ok-text); border-left-color: var(--cmaa-green); }
+    .cal-event.done { background: #f1f5f9; color: var(--text-secondary); border-left-color: #64748b; text-decoration: line-through; }
+
+    /* --- GOVERNANÇA POWER BI & POWER AUTOMATE --- */
+    .gov-alert-box {
+      background: var(--status-late-bg);
+      border: 1px solid var(--status-late-border);
+      color: var(--status-late-text);
+      padding: 10px 14px;
+      border-radius: var(--radius-md);
+      font-size: 12px;
+    }
+    .gov-alert-box ul { margin: 4px 0 0 18px; color: var(--text-primary); }
+
     .gov-table-wrap {
-      background: var(--bg-card);
-      border: 1px solid var(--border);
-      border-radius: 8px;
-      box-shadow: var(--shadow);
+      background: var(--bg-surface);
+      border: 1px solid var(--border-light);
+      border-radius: var(--radius-md);
+      box-shadow: var(--shadow-xs);
       overflow-x: auto;
     }
     .gov-table {
@@ -283,65 +830,74 @@
       text-align: left;
     }
     .gov-table th {
-      background: #f4f6f5;
-      color: var(--cmaa-charcoal);
-      font-size: 0.76rem;
+      background: var(--bg-subtle);
+      color: var(--text-secondary);
+      font-size: 11px;
       text-transform: uppercase;
-      padding: 12px 14px;
-      border-bottom: 1px solid var(--border);
+      padding: 10px 12px;
+      border-bottom: 1px solid var(--border-light);
       font-weight: 700;
       white-space: nowrap;
     }
     .gov-table td {
-      padding: 12px 14px;
-      border-bottom: 1px solid var(--border);
-      font-size: 0.86rem;
+      padding: 10px 12px;
+      border-bottom: 1px solid var(--border-light);
+      font-size: 12.5px;
       vertical-align: top;
-      color: var(--text-main);
+      color: var(--text-primary);
     }
-    .gov-table tr:hover td { background: rgba(0, 121, 52, 0.03); }
+    .gov-table tr:hover td { background: var(--bg-subtle); }
 
     .gov-pill {
       display: inline-block;
-      padding: 3px 9px;
+      padding: 2px 8px;
       border-radius: 12px;
-      font-size: 0.72rem;
+      font-size: 11px;
       font-weight: 600;
       white-space: nowrap;
     }
-    .gov-pill-ok { background: rgba(26, 127, 55, 0.14); color: var(--success); }
-    .gov-pill-warn { background: rgba(176, 120, 0, 0.16); color: var(--warning); }
-    .gov-pill-err { background: rgba(207, 34, 46, 0.14); color: var(--danger); }
-    .gov-pill-neutral { background: rgba(43, 43, 43, 0.09); color: var(--cmaa-charcoal); }
+    .gov-pill-ok { background: var(--status-ok-bg); color: var(--status-ok-text); }
+    .gov-pill-warn { background: var(--status-warn-bg); color: var(--status-warn-text); }
+    .gov-pill-err { background: var(--status-late-bg); color: var(--status-late-text); }
+    .gov-pill-neutral { background: #f1f5f9; color: var(--text-secondary); }
 
-    .gov-reason {
-      font-size: 0.8rem;
-      line-height: 1.4;
-      color: var(--cmaa-charcoal);
-      max-width: 340px;
-    }
-    .gov-submeta {
-      display: block;
-      font-size: 0.76rem;
-      color: var(--text-muted);
-      margin-top: 2px;
-    }
-    .gov-empty {
-      text-align: center;
-      color: var(--text-muted);
-      padding: 24px;
-      font-size: 0.88rem;
-    }
+    .gov-reason { font-size: 11.5px; line-height: 1.4; color: var(--text-secondary); max-width: 340px; }
+    .gov-submeta { display: block; font-size: 11px; color: var(--text-muted); margin-top: 2px; }
+    .gov-empty { text-align: center; color: var(--text-muted); padding: 24px; font-size: 12.5px; }
 
     /* Modal */
     dialog {
-      background: var(--bg-card); color: var(--text-main); border: 1px solid var(--border);
-      border-radius: 8px; padding: 24px; width: 90%; max-width: 520px; box-shadow: 0 8px 24px rgba(0,0,0,0.18);
+      background: var(--bg-surface);
+      color: var(--text-primary);
+      border: 1px solid var(--border-light);
+      border-radius: var(--radius-lg);
+      padding: 20px 24px;
+      width: 92%;
+      max-width: 520px;
+      box-shadow: 0 12px 32px rgba(15, 23, 42, 0.2);
     }
-    dialog::backdrop { background: rgba(0, 0, 0, 0.45); }
-    .form-group { display: flex; flex-direction: column; gap: 6px; margin-bottom: 14px; }
-    .modal-footer { display: flex; justify-content: space-between; align-items: center; margin-top: 20px; }
-    .modal-buttons { display: flex; gap: 10px; }
+    dialog::backdrop { background: rgba(15, 23, 42, 0.45); }
+    .modal-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding-bottom: 12px;
+      margin-bottom: 14px;
+      border-bottom: 1px solid var(--border-light);
+    }
+    .modal-header h3 { margin: 0; font-size: 15px; font-weight: 600; }
+    .form-group { display: flex; flex-direction: column; gap: 4px; margin-bottom: 12px; }
+    .form-group label { font-size: 11.5px; font-weight: 600; color: var(--text-secondary); }
+    .form-row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .modal-footer {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-top: 18px;
+      padding-top: 12px;
+      border-top: 1px solid var(--border-light);
+    }
+    .modal-buttons { display: flex; gap: 8px; }
   </style>
 </head>
 <body>
@@ -350,184 +906,305 @@
   <div id="login-screen">
     <div class="login-card">
       <img src="CMAA.png" alt="Logo CMAA" class="login-logo">
-      <h1>Gestão de Atividades</h1>
-      <p>Acesse com sua conta corporativa Microsoft autorizada para gerenciar o G&G.</p>
-      <button onclick="signIn()" style="width: 100%; padding: 12px 24px; font-size: 1rem;">Entrar com Microsoft</button>
+      <h1>Service Desk — Gente & Gestão</h1>
+      <p>Autentique-se com sua conta corporativa Microsoft para gerenciar chamados, prazos e governança.</p>
+      <button class="btn-primary" onclick="signIn()" style="width: 100%; height: 38px; font-size: 13px;">Entrar com Microsoft</button>
     </div>
   </div>
 
-  <!-- TELA 2: GESTÃO -->
-  <div id="app-screen" style="display: none;">
+  <!-- TELA 2: APP SERVICE DESK -->
+  <div id="app-screen">
     
-    <!-- Menu Lateral -->
-    <aside>
-      <div class="sidebar-brand">
-        <img src="CMAA.png" alt="Logo CMAA" class="sidebar-logo">
-      </div>
-      <h2>Navegação</h2>
-      <div class="menu-list">
-        <button class="menu-item active" id="menu-tasks" onclick="switchView('tasks')">📋 Atividades</button>
-        <button class="menu-item" id="menu-semaforo" onclick="switchView('semaforo')">🚦 Semáforo de Prazos</button>
-        <button class="menu-item" id="menu-governanca" onclick="switchView('governanca')">📊 Governança BI & Fluxos</button>
-      </div>
+    <!-- Barra Lateral Compacta -->
+    <aside class="rail-sidebar">
+      <div class="rail-brand" title="CMAA Service Desk">G&G</div>
+      <nav class="rail-nav">
+        <button class="rail-btn active" id="menu-tasks" data-tooltip="Chamados e Atividades" onclick="switchView('tasks')">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16M15 4v16"/></svg>
+        </button>
+        <button class="rail-btn" id="menu-calendar" data-tooltip="Calendário de Prazos Máximos" onclick="switchView('calendar')">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+        </button>
+        <button class="rail-btn" id="menu-semaforo" data-tooltip="Monitoramento de SLA" onclick="switchView('semaforo')">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15 15"/></svg>
+        </button>
+        <button class="rail-btn" id="menu-governanca" data-tooltip="Governança BI & Power Automate" onclick="switchView('governanca')">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
+        </button>
+      </nav>
     </aside>
 
     <!-- Conteúdo Principal -->
-    <div class="main-content">
-      <header>
-        <div>
-          <h2 id="current-plan-title" style="margin:0; font-size: 1.2rem; color: var(--cmaa-charcoal);">Chamados G&G</h2>
-          <span id="user-info" class="user-info">Carregando usuário...</span>
+    <div class="main-wrapper">
+      
+      <!-- Topbar -->
+      <header class="topbar">
+        <div class="topbar-left">
+          <img src="CMAA.png" alt="CMAA" class="topbar-logo">
+          <span class="topbar-divider"></span>
+          <h2 id="current-plan-title" class="topbar-title">Chamados G&G — Service Desk</h2>
         </div>
-        <button class="secondary" onclick="signOut()">Sair</button>
+        <div class="topbar-right">
+          <span id="user-info" class="user-badge">Carregando sessão...</span>
+          <button class="btn-ghost-sm" onclick="signOut()">Sair</button>
+        </div>
       </header>
 
-      <div class="content-body">
+      <!-- Barra de Navegação Secundária -->
+      <div class="subnav-bar">
+        <div class="subnav-tabs">
+          <button class="subnav-pill active" id="subnav-tasks" onclick="switchView('tasks')">
+            Atendimentos <span class="subnav-counter" id="subnav-open-count">0</span>
+          </button>
+          <button class="subnav-pill" id="subnav-calendar" onclick="switchView('calendar')">
+            Calendário de Prazos
+          </button>
+          <button class="subnav-pill" id="subnav-semaforo" onclick="switchView('semaforo')">
+            Semáforo SLA <span class="subnav-counter" id="subnav-late-count">0</span>
+          </button>
+          <button class="subnav-pill" id="subnav-governanca" onclick="switchView('governanca')">
+            Governança BI & Fluxos
+          </button>
+        </div>
+        <div style="display:flex; gap:6px; align-items:center;">
+          <button class="btn-ghost-sm" onclick="loadChamadosPlan()">Sincronizar Planner</button>
+        </div>
+      </div>
+
+      <div class="workspace-body">
         
-        <!-- VISÃO 1: ATIVIDADES -->
+        <!-- VISÃO 1: ATIVIDADES / CHAMADOS -->
         <div id="view-tasks" class="view-container active">
           
-          <div id="summary-cards-container" class="summary-grid"></div>
+          <div id="summary-cards-container" class="kpi-strip"></div>
 
-          <div class="controls">
-            <input type="text" id="filter-search" placeholder="🔍 Pesquisar por nome da atividade ou responsável..." oninput="renderTasks()">
+          <!-- Painel de Filtros Estilo Service Desk -->
+          <div class="filter-panel">
+            <div class="filter-field grow">
+              <label for="filter-search">Chamado ou Solicitante</label>
+              <input type="text" id="filter-search" placeholder="Buscar por título ou nome do solicitante..." oninput="renderTasks()">
+            </div>
             
-            <select id="filter-bucket" onchange="renderTasks()">
-              <option value="">Todos os Buckets (Colunas)</option>
-            </select>
+            <div class="filter-field">
+              <label for="filter-bucket">Fila / Bucket</label>
+              <select id="filter-bucket" onchange="renderTasks()">
+                <option value="">Todas as Filas</option>
+              </select>
+            </div>
 
-            <select id="filter-status" onchange="renderTasks()">
-              <option value="open">Pendentes e Em Andamento</option>
-              <option value="all">Todas as Tarefas</option>
-              <option value="completed">Concluídas (100%)</option>
-            </select>
+            <div class="filter-field">
+              <label for="filter-status">Situação</label>
+              <select id="filter-status" onchange="renderTasks()">
+                <option value="open">Abertos e Em Execução</option>
+                <option value="all">Todos os Chamados</option>
+                <option value="completed">Finalizados (100%)</option>
+              </select>
+            </div>
 
-            <button class="secondary" onclick="loadChamadosPlan()">↻ Atualizar</button>
+            <div style="display:flex; gap:6px; align-items:center;">
+              <button class="btn-icon-sq active" id="btn-mode-list" title="Agrupar por Período" onclick="setTaskLayout('period')">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg>
+              </button>
+              <button class="btn-icon-sq" id="btn-mode-kanban" title="Quadro Kanban por Bucket" onclick="setTaskLayout('kanban')">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="5" height="18" rx="1"/><rect x="10" y="3" width="5" height="12" rx="1"/><rect x="17" y="3" width="4" height="15" rx="1"/></svg>
+              </button>
+              <button class="btn-primary" onclick="loadChamadosPlan()">Atualizar</button>
+            </div>
           </div>
 
-          <div class="time-section">
-            <h3><span>⚡ Criadas esta semana</span><span id="count-week" class="count-pill">0</span></h3>
-            <div id="grid-week" class="grid"></div>
+          <!-- Modo Agrupado por Período -->
+          <div id="tasks-period-wrapper" style="display:flex; flex-direction:column; gap:18px;">
+            <div class="section-block">
+              <div class="section-header">
+                <h3 class="section-title">Abertos esta semana <span id="count-week" class="section-count">0</span></h3>
+              </div>
+              <div id="grid-week" class="tickets-grid"></div>
+            </div>
+
+            <div class="section-block">
+              <div class="section-header">
+                <h3 class="section-title">Abertos este mês <span id="count-month" class="section-count">0</span></h3>
+              </div>
+              <div id="grid-month" class="tickets-grid"></div>
+            </div>
+
+            <div class="section-block">
+              <div class="section-header">
+                <h3 class="section-title">Anteriores <span id="count-others" class="section-count">0</span></h3>
+              </div>
+              <div id="grid-others" class="tickets-grid"></div>
+            </div>
           </div>
 
-          <div class="time-section">
-            <h3><span>📅 Criadas este mês</span><span id="count-month" class="count-pill">0</span></h3>
-            <div id="grid-month" class="grid"></div>
+          <!-- Modo Kanban (Estilo InfraDesk) -->
+          <div id="tasks-kanban-wrapper" class="kanban-board" style="display:none;"></div>
+        </div>
+
+        <!-- VISÃO 2: CALENDÁRIO DE PRAZOS MÁXIMOS -->
+        <div id="view-calendar" class="view-container">
+          <div class="calendar-toolbar">
+            <div class="calendar-nav">
+              <button class="btn-secondary" onclick="changeCalendarMonth(-1)">‹ Anterior</button>
+              <span class="calendar-month-label" id="cal-month-label">Dezembro 2026</span>
+              <button class="btn-secondary" onclick="changeCalendarMonth(1)">Próximo ›</button>
+              <button class="btn-ghost-sm" onclick="resetCalendarToday()">Hoje</button>
+            </div>
+
+            <div style="display:flex; align-items:center; gap:12px; flex-wrap:wrap;">
+              <select id="cal-filter-status" onchange="renderCalendar()" style="width:190px;">
+                <option value="open">Apenas em Aberto</option>
+                <option value="all">Todos os Chamados</option>
+                <option value="completed">Apenas Concluídos</option>
+              </select>
+
+              <div class="calendar-legend">
+                <span><i class="legend-dot" style="background:#dc2626;"></i>Atrasado</span>
+                <span><i class="legend-dot" style="background:#d97706;"></i>Vence em até 2d</span>
+                <span><i class="legend-dot" style="background:#007934;"></i>No Prazo</span>
+                <span><i class="legend-dot" style="background:#64748b;"></i>Concluído</span>
+              </div>
+            </div>
           </div>
 
-          <div class="time-section">
-            <h3><span>🗂️ Outras (Anteriores)</span><span id="count-others" class="count-pill">0</span></h3>
-            <div id="grid-others" class="grid"></div>
+          <div class="calendar-wrapper">
+            <div class="calendar-weekdays">
+              <div class="calendar-weekday">Dom</div>
+              <div class="calendar-weekday">Seg</div>
+              <div class="calendar-weekday">Ter</div>
+              <div class="calendar-weekday">Qua</div>
+              <div class="calendar-weekday">Qui</div>
+              <div class="calendar-weekday">Sex</div>
+              <div class="calendar-weekday">Sáb</div>
+            </div>
+            <div id="calendar-days-grid" class="calendar-grid"></div>
           </div>
         </div>
 
-        <!-- VISÃO 2: SEMÁFORO DE PRAZOS -->
+        <!-- VISÃO 3: SEMÁFORO DE PRAZOS -->
         <div id="view-semaforo" class="view-container">
-          <div class="semaforo-kpi-grid">
-            <div class="semaforo-kpi red">
-              <span>🔴 Atrasados</span>
-              <span id="kpi-red">0</span>
+          <div class="kpi-strip">
+            <div class="kpi-box accent-red">
+              <span class="kpi-box-label">Atrasados</span>
+              <span class="kpi-box-value" id="kpi-red">0</span>
             </div>
-            <div class="semaforo-kpi yellow">
-              <span>🟡 Atenção (Vence hoje/amanhã)</span>
-              <span id="kpi-yellow">0</span>
+            <div class="kpi-box accent-warn">
+              <span class="kpi-box-label">Atenção (Até 2 dias)</span>
+              <span class="kpi-box-value" id="kpi-yellow">0</span>
             </div>
-            <div class="semaforo-kpi green">
-              <span>🟢 No Prazo</span>
-              <span id="kpi-green">0</span>
+            <div class="kpi-box accent-green">
+              <span class="kpi-box-label">No Prazo</span>
+              <span class="kpi-box-value" id="kpi-green">0</span>
             </div>
           </div>
 
-          <div class="controls">
-            <select id="semaforo-filter-status" onchange="renderSemaforo()">
-              <option value="open">Apenas Pendentes / Em Andamento</option>
-              <option value="all">Todos os Chamados</option>
-              <option value="completed">Apenas Concluídos</option>
-            </select>
-            <button class="secondary" onclick="loadChamadosPlan()">↻ Atualizar Dados</button>
+          <div class="filter-panel">
+            <div class="filter-field" style="min-width: 240px;">
+              <label for="semaforo-filter-status">Filtrar Situação</label>
+              <select id="semaforo-filter-status" onchange="renderSemaforo()">
+                <option value="open">Apenas Pendentes / Em Execução</option>
+                <option value="all">Todos os Chamados</option>
+                <option value="completed">Apenas Concluídos</option>
+              </select>
+            </div>
+            <button class="btn-secondary" onclick="loadChamadosPlan()">Atualizar SLA</button>
           </div>
 
-          <div class="time-section">
-            <h3><span>🚨 Chamados em Alerta / Atrasados</span></h3>
-            <div id="grid-semaforo-late" class="grid"></div>
+          <div class="section-block">
+            <div class="section-header">
+              <h3 class="section-title">Chamados em Alerta ou Atrasados</h3>
+            </div>
+            <div id="grid-semaforo-late" class="tickets-grid"></div>
           </div>
 
-          <div class="time-section" style="margin-top: 16px;">
-            <h3><span>✅ Chamados no Prazo</span></h3>
-            <div id="grid-semaforo-ok" class="grid"></div>
+          <div class="section-block">
+            <div class="section-header">
+              <h3 class="section-title">Chamados Dentro do Prazo</h3>
+            </div>
+            <div id="grid-semaforo-ok" class="tickets-grid"></div>
           </div>
         </div>
 
-        <!-- VISÃO 3: GOVERNANÇA BI & POWER AUTOMATE -->
+        <!-- VISÃO 4: GOVERNANÇA BI & POWER AUTOMATE -->
         <div id="view-governanca" class="view-container">
           <div id="gov-error-banner" class="gov-alert-box" style="display:none;"></div>
 
-          <div class="gov-kpi-grid">
-            <div class="gov-kpi-card">
-              <span class="gov-kpi-label">Dashboards Power BI</span>
-              <span class="gov-kpi-val" id="gov-kpi-pbi-total">0</span>
-              <span class="gov-kpi-sub" id="gov-kpi-pbi-ws">0 Workspaces mapeados</span>
+          <div class="kpi-strip">
+            <div class="kpi-box accent-green">
+              <span class="kpi-box-label">Dashboards Power BI</span>
+              <span class="kpi-box-value" id="gov-kpi-pbi-total">0</span>
+              <span class="gov-submeta" id="gov-kpi-pbi-ws">0 Workspaces</span>
             </div>
-            <div class="gov-kpi-card warn">
-              <span class="gov-kpi-label">BIs Inativos (+30 dias)</span>
-              <span class="gov-kpi-val" id="gov-kpi-pbi-stale">0</span>
-              <span class="gov-kpi-sub">Sem atualização/atividade recente</span>
+            <div class="kpi-box accent-warn">
+              <span class="kpi-box-label">BIs Inativos (+30 dias)</span>
+              <span class="kpi-box-value" id="gov-kpi-pbi-stale">0</span>
+              <span class="gov-submeta">Sem refresh recente</span>
             </div>
-            <div class="gov-kpi-card">
-              <span class="gov-kpi-label">Fluxos Power Automate</span>
-              <span class="gov-kpi-val" id="gov-kpi-flow-total">0</span>
-              <span class="gov-kpi-sub" id="gov-kpi-flow-active">0 ativos / 0 desativados</span>
+            <div class="kpi-box accent-green">
+              <span class="kpi-box-label">Fluxos Power Automate</span>
+              <span class="kpi-box-value" id="gov-kpi-flow-total">0</span>
+              <span class="gov-submeta" id="gov-kpi-flow-active">0 ativos / 0 inativos</span>
             </div>
-            <div class="gov-kpi-card err">
-              <span class="gov-kpi-label">Fluxos com Falha / Parados</span>
-              <span class="gov-kpi-val" id="gov-kpi-flow-errors">0</span>
-              <span class="gov-kpi-sub">Erros nas execuções ou sem envio</span>
+            <div class="kpi-box accent-red">
+              <span class="kpi-box-label">Fluxos com Falha / Parados</span>
+              <span class="kpi-box-value" id="gov-kpi-flow-errors">0</span>
+              <span class="gov-submeta">Erros ou sem execução</span>
             </div>
           </div>
 
-          <div class="controls">
-            <div class="gov-subtabs">
-              <button type="button" class="secondary gov-subtab active" id="gov-subtab-pbi" onclick="switchGovSubTab('pbi')">📊 Dashboards BI</button>
-              <button type="button" class="secondary gov-subtab" id="gov-subtab-flow" onclick="switchGovSubTab('flow')">⚡ Fluxos Power Automate</button>
+          <div class="filter-panel">
+            <div class="filter-field" style="min-width: 220px;">
+              <label>Módulo</label>
+              <div style="display:flex; gap:6px;">
+                <button type="button" class="btn-primary" id="gov-subtab-pbi" onclick="switchGovSubTab('pbi')">Dashboards BI</button>
+                <button type="button" class="btn-secondary" id="gov-subtab-flow" onclick="switchGovSubTab('flow')">Fluxos Automate</button>
+              </div>
             </div>
 
-            <select id="gov-filter-workspace" onchange="renderGovTables()" style="max-width: 260px;">
-              <option value="">Todos os Workspaces</option>
-            </select>
+            <div class="filter-field" id="gov-ws-field">
+              <label for="gov-filter-workspace">Workspace</label>
+              <select id="gov-filter-workspace" onchange="renderGovTables()">
+                <option value="">Todos os Workspaces</option>
+              </select>
+            </div>
 
-            <select id="gov-filter-sector" onchange="renderGovTables()" style="display:none; max-width: 240px;">
-              <option value="">Todos os Setores</option>
-            </select>
+            <div class="filter-field" id="gov-sector-field" style="display:none;">
+              <label for="gov-filter-sector">Setor</label>
+              <select id="gov-filter-sector" onchange="renderGovTables()">
+                <option value="">Todos os Setores</option>
+              </select>
+            </div>
 
-            <input type="text" id="gov-filter-search" placeholder="🔍 Filtrar por nome, setor, status ou motivo..." oninput="renderGovTables()">
+            <div class="filter-field grow">
+              <label for="gov-filter-search">Pesquisar</label>
+              <input type="text" id="gov-filter-search" placeholder="Filtrar por nome, setor, status ou diagnóstico..." oninput="renderGovTables()">
+            </div>
 
-            <button type="button" class="export-btn" id="gov-export-excel-btn" onclick="exportGovernanceExcel()">📥 Baixar Excel da Aba</button>
-
-            <button type="button" class="secondary" onclick="loadGovernanceData(true)">↻ Atualizar (Forçar Token)</button>
+            <div style="display:flex; gap:6px;">
+              <button type="button" class="btn-secondary" id="gov-export-excel-btn" onclick="exportGovernanceExcel()">Exportar Excel (BIs)</button>
+              <button type="button" class="btn-primary" onclick="loadGovernanceData(true)">Atualizar</button>
+            </div>
           </div>
 
-          <div id="gov-loading" style="display:none; color: var(--cmaa-green-dark); font-weight: 600; padding: 8px 4px;">
+          <div id="gov-loading" style="display:none; color: var(--cmaa-green); font-weight: 600; font-size: 12.5px;">
             Consultando APIs do Power BI e Power Automate...
           </div>
 
-          <!-- Sub-aba 1: Dashboards Power BI (apenas PowerBIReport) -->
           <div id="gov-panel-pbi" class="gov-table-wrap">
             <table class="gov-table">
               <thead>
                 <tr>
                   <th>Dashboard / Dataset</th>
                   <th>Workspace</th>
-                  <th>Seu Acesso</th>
+                  <th>Acesso</th>
                   <th>Última Atualização</th>
-                  <th>Tempo Inativo</th>
-                  <th>Status / Motivação</th>
+                  <th>Inatividade</th>
+                  <th>Status / Diagnóstico</th>
                 </tr>
               </thead>
               <tbody id="gov-tbody-pbi"></tbody>
             </table>
           </div>
 
-          <!-- Sub-aba 2: Fluxos Power Automate -->
           <div id="gov-panel-flow" class="gov-table-wrap" style="display:none;">
             <table class="gov-table">
               <thead>
@@ -536,8 +1213,8 @@
                   <th>Setor</th>
                   <th>Propriedade</th>
                   <th>Status</th>
-                  <th>Qtd. Erros (Últ. 25)</th>
-                  <th>Saúde / Motivação do Erro</th>
+                  <th>Erros (Últ. 25)</th>
+                  <th>Saúde / Diagnóstico</th>
                 </tr>
               </thead>
               <tbody id="gov-tbody-flow"></tbody>
@@ -549,46 +1226,58 @@
     </div>
   </div>
 
-  <!-- Modal de Edição com Descrição -->
+  <!-- Modal de Edição -->
   <dialog id="edit-modal">
-    <h3 style="margin-top:0; color: var(--cmaa-charcoal);">Editar / Gerenciar Atividade</h3>
+    <div class="modal-header">
+      <h3>Detalhes do Chamado</h3>
+      <button class="btn-ghost-sm" onclick="document.getElementById('edit-modal').close()">✕</button>
+    </div>
     <input type="hidden" id="edit-task-id">
     <input type="hidden" id="edit-task-etag">
     
     <div class="form-group">
-      <label>Título da Tarefa</label>
+      <label>Título da Solicitação</label>
       <input type="text" id="edit-title">
     </div>
 
-    <div class="form-group">
-      <label>Bucket (Coluna)</label>
-      <select id="edit-bucket"></select>
+    <div class="form-row-2">
+      <div class="form-group">
+        <label>Solicitante</label>
+        <input type="text" id="edit-requester" readonly style="background: var(--bg-subtle); color: var(--text-secondary);">
+      </div>
+
+      <div class="form-group">
+        <label>Fila / Bucket</label>
+        <select id="edit-bucket"></select>
+      </div>
     </div>
 
     <div class="form-group">
       <label>Descrição do Chamado</label>
-      <textarea id="edit-description" placeholder="Detalhes ou descrição completa da atividade..."></textarea>
+      <textarea id="edit-description" placeholder="Detalhes da solicitação..."></textarea>
     </div>
     
-    <div class="form-group">
-      <label>Progresso</label>
-      <select id="edit-progress">
-        <option value="0">Não Iniciada (0%)</option>
-        <option value="50">Em Andamento (50%)</option>
-        <option value="100">Concluída (100%)</option>
-      </select>
-    </div>
+    <div class="form-row-2">
+      <div class="form-group">
+        <label>Situação</label>
+        <select id="edit-progress">
+          <option value="0">Aberto (0%)</option>
+          <option value="50">Em Execução (50%)</option>
+          <option value="100">Finalizado (100%)</option>
+        </select>
+      </div>
 
-    <div class="form-group">
-      <label>Data de Conclusão (Prazo)</label>
-      <input type="date" id="edit-due">
+      <div class="form-group">
+        <label>Prazo Máximo</label>
+        <input type="date" id="edit-due">
+      </div>
     </div>
 
     <div class="modal-footer">
-      <button class="danger" onclick="deleteTask()">🗑️ Deletar Tarefa</button>
+      <button class="btn-danger" onclick="deleteTask()">Excluir Chamado</button>
       <div class="modal-buttons">
-        <button class="secondary" onclick="document.getElementById('edit-modal').close()">Cancelar</button>
-        <button onclick="saveTaskEdit()">Salvar Alterações</button>
+        <button class="btn-secondary" onclick="document.getElementById('edit-modal').close()">Cancelar</button>
+        <button class="btn-primary" onclick="saveTaskEdit()">Salvar Alterações</button>
       </div>
     </div>
   </dialog>
@@ -606,15 +1295,17 @@
     cache: { cacheLocation: "sessionStorage", storeAuthStateInCookie: false }
   };
 
-  // Escopos essenciais e estáveis
   const graphScopes = ["User.Read", "Tasks.ReadWrite", "Group.Read.All", "Directory.Read.All"];
   const msalInstance = new msal.PublicClientApplication(msalConfig);
 
   let currentAccount = null;
   let allTasks = [];
-  let bucketsMap = {}; 
-  let userCache = {};  
+  let bucketsMap = {};
+  let userCache = {};
+  let detailsCache = {};
   let chamadosPlanId = null;
+  let taskLayoutMode = "period"; // 'period' ou 'kanban'
+  let calendarRefDate = new Date(new Date().getFullYear(), new Date().getMonth(), 1);
 
   const AUTHORIZED_USERS = [
     "c1010556@cmaa.ind.br",
@@ -654,13 +1345,11 @@
 
   function validateAndStart() {
     const userEmail = (currentAccount.username || "").toLowerCase().trim();
-    
     if (!AUTHORIZED_USERS.includes(userEmail)) {
       alert(`Acesso Negado!\n\nO usuário "${userEmail}" não tem permissão para acessar este aplicativo.`);
       signOut();
       return;
     }
-
     showAppScreen();
     findChamadosPlan();
   }
@@ -676,26 +1365,38 @@
   }
 
   function switchView(viewName) {
-    document.querySelectorAll(".menu-item").forEach(el => el.classList.remove("active"));
+    document.querySelectorAll(".rail-btn").forEach(el => el.classList.remove("active"));
+    document.querySelectorAll(".subnav-pill").forEach(el => el.classList.remove("active"));
     document.querySelectorAll(".view-container").forEach(el => el.classList.remove("active"));
 
-    if (viewName === 'tasks') {
-      document.getElementById("menu-tasks").classList.add("active");
-      document.getElementById("view-tasks").classList.add("active");
+    const menuBtn = document.getElementById(`menu-${viewName}`);
+    const subBtn = document.getElementById(`subnav-${viewName}`);
+    const viewEl = document.getElementById(`view-${viewName}`);
+
+    if (menuBtn) menuBtn.classList.add("active");
+    if (subBtn) subBtn.classList.add("active");
+    if (viewEl) viewEl.classList.add("active");
+
+    if (viewName === "tasks") {
       renderTasks();
-    } else if (viewName === 'semaforo') {
-      document.getElementById("menu-semaforo").classList.add("active");
-      document.getElementById("view-semaforo").classList.add("active");
+    } else if (viewName === "calendar") {
+      renderCalendar();
+    } else if (viewName === "semaforo") {
       renderSemaforo();
-    } else if (viewName === 'governanca') {
-      document.getElementById("menu-governanca").classList.add("active");
-      document.getElementById("view-governanca").classList.add("active");
+    } else if (viewName === "governanca") {
       if (!govHasLoadedOnce) {
         loadGovernanceData(false);
       } else {
         renderGovTables();
       }
     }
+  }
+
+  function setTaskLayout(mode) {
+    taskLayoutMode = mode;
+    document.getElementById("btn-mode-list").classList.toggle("active", mode === "period");
+    document.getElementById("btn-mode-kanban").classList.toggle("active", mode === "kanban");
+    renderTasks();
   }
 
   async function getAccessToken() {
@@ -734,7 +1435,7 @@
         const plansData = await graphFetch(`/groups/${group.id}/planner/plans`);
         if (plansData.value && plansData.value.length > 0) {
           chamadosPlanId = plansData.value[0].id;
-          document.getElementById("current-plan-title").innerText = `${group.displayName} ➔ ${plansData.value[0].title}`;
+          document.getElementById("current-plan-title").innerText = `${group.displayName} / ${plansData.value[0].title}`;
           loadChamadosPlan();
           return;
         }
@@ -751,7 +1452,7 @@
     try {
       const bucketsData = await graphFetch(`/planner/plans/${chamadosPlanId}/buckets`);
       bucketsMap = {};
-      let filterSelectHtml = '<option value="">Todos os Buckets (Colunas)</option>';
+      let filterSelectHtml = '<option value="">Todas as Filas</option>';
       let modalSelectHtml = '';
       
       (bucketsData.value || []).forEach(b => {
@@ -765,9 +1466,14 @@
 
       const tasksData = await graphFetch(`/planner/plans/${chamadosPlanId}/tasks`);
       allTasks = (tasksData.value || []).sort((a, b) => new Date(b.createdDateTime) - new Date(a.createdDateTime));
+      detailsCache = {};
+
+      updateTopCounters();
 
       if (document.getElementById("view-tasks").classList.contains("active")) {
         renderTasks();
+      } else if (document.getElementById("view-calendar").classList.contains("active")) {
+        renderCalendar();
       } else if (document.getElementById("view-semaforo").classList.contains("active")) {
         renderSemaforo();
       }
@@ -776,50 +1482,171 @@
     }
   }
 
-  async function getAssigneeNames(assignments) {
-    if (!assignments || Object.keys(assignments).length === 0) return "Não atribuída";
-    let names = [];
-    for (const userId of Object.keys(assignments)) {
-      if (!userCache[userId]) {
-        try {
-          const user = await graphFetch(`/users/${userId}?$select=displayName`);
-          userCache[userId] = user.displayName;
-        } catch {
-          userCache[userId] = "Usuário";
-        }
-      }
-      names.push(userCache[userId]);
+  function updateTopCounters() {
+    const openTasks = allTasks.filter(t => t.percentComplete < 100);
+    const lateTasks = openTasks.filter(t => calculateSemaforo(t).status === "late");
+    document.getElementById("subnav-open-count").innerText = openTasks.length;
+    document.getElementById("subnav-late-count").innerText = lateTasks.length;
+  }
+
+  // Obtém o nome do SOLICITANTE (autor da tarefa no Planner ou extraído do padrão do chamado)
+  async function getRequesterName(task) {
+    // 1. Verifica se há padrão explícito no título (ex: "Solicitação - João Silva" ou "[João Silva]")
+    const titleMatch = task.title && task.title.match(/(?:solicitante|por|de)\s*:\s*([^|\-–]+)/i);
+    if (titleMatch && titleMatch[1].trim()) {
+      return titleMatch[1].trim();
     }
-    return names.join(", ");
+
+    // 2. Verifica o criador registrado pelo Microsoft Planner (createdBy.user.id)
+    const creatorUser = task.createdBy && task.createdBy.user;
+    if (creatorUser) {
+      if (creatorUser.displayName) return creatorUser.displayName;
+      if (creatorUser.id) {
+        const userId = creatorUser.id;
+        if (!userCache[userId]) {
+          try {
+            const user = await graphFetch(`/users/${userId}?$select=displayName,mail`);
+            userCache[userId] = user.displayName || "Solicitante";
+          } catch {
+            userCache[userId] = "Portal G&G";
+          }
+        }
+        // Se o criador for a conta de serviço compartilhada, tenta ler o solicitante na descrição
+        if (userCache[userId].toLowerCase().includes("gente") || userCache[userId] === "Portal G&G") {
+          const fromDesc = await extractRequesterFromDetails(task.id);
+          if (fromDesc) return fromDesc;
+        }
+        return userCache[userId];
+      }
+    }
+
+    // 3. Fallback na descrição do chamado
+    const fromDesc = await extractRequesterFromDetails(task.id);
+    return fromDesc || "Solicitante não identificado";
+  }
+
+  async function extractRequesterFromDetails(taskId) {
+    try {
+      if (!detailsCache[taskId]) {
+        detailsCache[taskId] = await graphFetch(`/planner/tasks/${taskId}/details`);
+      }
+      const desc = (detailsCache[taskId] && detailsCache[taskId].description) || "";
+      const match = desc.match(/(?:solicitante|nome|colaborador|aberto por)\s*:\s*([^\n\r]+)/i);
+      if (match && match[1].trim()) {
+        return match[1].trim();
+      }
+    } catch (_) {}
+    return null;
+  }
+
+  function getInitials(name) {
+    if (!name) return "SG";
+    const parts = name.trim().split(/\s+/).filter(Boolean);
+    if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+    return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
+  }
+
+  function getShortTicketCode(task) {
+    const idPrefix = (task.id || "").slice(0, 4).toUpperCase();
+    return `#${idPrefix}`;
   }
 
   function calculateSemaforo(task) {
-    if (task.percentComplete === 100) return { status: 'ok', label: 'Concluído', class: 'semaforo-ok' };
-    if (!task.createdDateTime) return { status: 'ok', label: 'Sem Data', class: 'semaforo-ok' };
+    let dueDate = null;
 
-    const bucketName = (bucketsMap[task.bucketId] || "").toLowerCase().trim();
-    let daysLimit = 5;
-    for (const [key, val] of Object.entries(SLA_RULES)) {
-      if (bucketName.includes(key)) {
-        daysLimit = val;
-        break;
+    if (task.dueDateTime) {
+      dueDate = new Date(task.dueDateTime);
+    } else if (task.createdDateTime) {
+      const bucketName = (bucketsMap[task.bucketId] || "").toLowerCase().trim();
+      let daysLimit = 5;
+      for (const [key, val] of Object.entries(SLA_RULES)) {
+        if (bucketName.includes(key)) {
+          daysLimit = val;
+          break;
+        }
       }
+      const createdDate = new Date(task.createdDateTime);
+      dueDate = new Date(createdDate.getTime() + (daysLimit * 24 * 60 * 60 * 1000));
     }
 
-    const createdDate = new Date(task.createdDateTime);
-    const dueDate = new Date(createdDate.getTime() + (daysLimit * 24 * 60 * 60 * 1000));
-    const now = new Date();
+    if (task.percentComplete === 100) {
+      return { status: "done", label: "Concluído", tagClass: "tag-neutral", dueDate };
+    }
+    if (!dueDate) {
+      return { status: "ok", label: "Sem Prazo", tagClass: "tag-neutral", dueDate: null };
+    }
 
-    const diffTime = dueDate - now;
-    const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+    const now = new Date();
+    const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    const dueStart = new Date(dueDate.getFullYear(), dueDate.getMonth(), dueDate.getDate());
+    const diffDays = Math.round((dueStart - todayStart) / (1000 * 60 * 60 * 24));
 
     if (diffDays < 0) {
-      return { status: 'late', label: `Atrasado (${Math.abs(diffDays)}d)`, class: 'semaforo-late', dueDate };
+      return { status: "late", label: `Atrasado (${Math.abs(diffDays)}d)`, tagClass: "tag-late", dueDate };
     } else if (diffDays <= 2) {
-      return { status: 'warn', label: `Atenção (Vence em ${diffDays}d)`, class: 'semaforo-warn', dueDate };
+      const when = diffDays === 0 ? "Vence hoje" : `Vence em ${diffDays}d`;
+      return { status: "warn", label: when, tagClass: "tag-warn", dueDate };
     } else {
-      return { status: 'ok', label: `No Prazo (${diffDays}d)`, class: 'semaforo-ok', dueDate };
+      return { status: "ok", label: `No Prazo (${diffDays}d)`, tagClass: "tag-ok", dueDate };
     }
+  }
+
+  function buildTicketCardHtml(task, requesterName) {
+    const isDone = task.percentComplete === 100;
+    const isProgress = task.percentComplete > 0 && task.percentComplete < 100;
+    
+    let statusLabel = "Aberto";
+    let statusClass = "tag-info";
+    if (isDone) { statusLabel = "Finalizado"; statusClass = "tag-neutral"; }
+    else if (isProgress) { statusLabel = "Em Execução"; statusClass = "tag-warn"; }
+
+    const semaforo = calculateSemaforo(task);
+    const createdFormatted = task.createdDateTime ? new Date(task.createdDateTime).toLocaleDateString("pt-BR") : "N/D";
+    const limitFormatted = semaforo.dueDate ? semaforo.dueDate.toLocaleDateString("pt-BR") : "N/D";
+    const bucketName = bucketsMap[task.bucketId] || "Geral";
+    const safeEtag = task["@odata.etag"].replace(/"/g, "&quot;");
+    const initials = getInitials(requesterName);
+
+    return `
+      <div class="ticket-card">
+        <div class="ticket-top">
+          <div>
+            <div class="ticket-id-line">
+              <span>${getShortTicketCode(task)}</span>
+              <span>•</span>
+              <span>${bucketName}</span>
+            </div>
+            <p class="ticket-title">${task.title}</p>
+          </div>
+          <div class="requester-avatar" title="Solicitante: ${requesterName}">${initials}</div>
+        </div>
+
+        <div class="ticket-meta-list">
+          <div class="ticket-meta-row">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+            <span><strong>Solicitante:</strong> ${requesterName}</span>
+          </div>
+          <div class="ticket-meta-row">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+            <span><strong>Abertura:</strong> ${createdFormatted}</span>
+          </div>
+          <div class="ticket-meta-row">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+            <span><strong>Prazo Máximo:</strong> ${limitFormatted}</span>
+          </div>
+        </div>
+
+        <div class="ticket-badges">
+          <span class="tag-pill ${statusClass}">${statusLabel}</span>
+          <span class="tag-pill ${semaforo.tagClass}">${semaforo.label}</span>
+        </div>
+
+        <div class="ticket-footer">
+          <button class="btn-secondary" onclick="openEditModal('${task.id}')">Detalhes / Editar</button>
+          ${!isDone ? `<button class="btn-primary" onclick="quickUpdateStatus('${task.id}', '${safeEtag}', 100)">Concluir</button>` : ""}
+        </div>
+      </div>
+    `;
   }
 
   async function renderTasks() {
@@ -827,12 +1654,21 @@
     const selectedBucket = document.getElementById("filter-bucket").value;
     const statusFilter = document.getElementById("filter-status").value;
 
+    const periodWrapper = document.getElementById("tasks-period-wrapper");
+    const kanbanWrapper = document.getElementById("tasks-kanban-wrapper");
     const gridWeek = document.getElementById("grid-week");
     const gridMonth = document.getElementById("grid-month");
     const gridOthers = document.getElementById("grid-others");
     const summaryContainer = document.getElementById("summary-cards-container");
 
-    gridWeek.innerHTML = gridMonth.innerHTML = gridOthers.innerHTML = "<p style='color:var(--text-muted); font-size:0.85rem;'>Carregando...</p>";
+    if (taskLayoutMode === "kanban") {
+      periodWrapper.style.display = "none";
+      kanbanWrapper.style.display = "flex";
+    } else {
+      periodWrapper.style.display = "flex";
+      kanbanWrapper.style.display = "none";
+      gridWeek.innerHTML = gridMonth.innerHTML = gridOthers.innerHTML = "<p style='color:var(--text-muted); font-size:12px;'>Carregando chamados...</p>";
+    }
 
     let filtered = allTasks.filter(t => {
       if (statusFilter === "open" && t.percentComplete === 100) return false;
@@ -849,17 +1685,17 @@
     });
 
     let summaryHtml = `
-      <div class="summary-card" style="border-top-color: var(--cmaa-charcoal);">
-        <span class="summary-card-title">Total de Chamados</span>
-        <span class="summary-card-value">${filtered.length}</span>
+      <div class="kpi-box accent-green">
+        <span class="kpi-box-label">Total Filtrado</span>
+        <span class="kpi-box-value">${filtered.length}</span>
       </div>
     `;
 
     Object.entries(bucketCounts).forEach(([bName, count]) => {
       summaryHtml += `
-        <div class="summary-card">
-          <span class="summary-card-title" title="${bName}">${bName}</span>
-          <span class="summary-card-value">${count}</span>
+        <div class="kpi-box">
+          <span class="kpi-box-label" title="${bName}">${bName}</span>
+          <span class="kpi-box-value">${count}</span>
         </div>
       `;
     });
@@ -872,50 +1708,27 @@
     let weekHtml = "", monthHtml = "", othersHtml = "";
     let weekCount = 0, monthCount = 0, othersCount = 0;
 
-    for (const task of filtered) {
-      const assigneeName = await getAssigneeNames(task.assignments);
+    // Estruturas para o modo Kanban
+    const kanbanBuckets = {};
+    Object.entries(bucketsMap).forEach(([id, name]) => {
+      kanbanBuckets[id] = { name, cards: [] };
+    });
+    kanbanBuckets["geral"] = { name: "Geral", cards: [] };
 
-      if (searchText && !task.title.toLowerCase().includes(searchText) && !assigneeName.toLowerCase().includes(searchText)) {
+    for (const task of filtered) {
+      const requesterName = await getRequesterName(task);
+
+      if (searchText && !task.title.toLowerCase().includes(searchText) && !requesterName.toLowerCase().includes(searchText)) {
         continue;
       }
 
-      const isDone = task.percentComplete === 100;
-      const isProgress = task.percentComplete > 0 && task.percentComplete < 100;
-      
-      let statusLabel = "Não iniciada";
-      let badgeClass = "pending";
+      const cardHtml = buildTicketCardHtml(task, requesterName);
 
-      if (isDone) { statusLabel = "Concluída"; badgeClass = ""; }
-      else if (isProgress) { statusLabel = "Em andamento"; badgeClass = "progress"; }
+      // Alimenta Kanban
+      const bKey = kanbanBuckets[task.bucketId] ? task.bucketId : "geral";
+      kanbanBuckets[bKey].cards.push(cardHtml);
 
-      const semaforo = calculateSemaforo(task);
-      const createdFormatted = task.createdDateTime ? new Date(task.createdDateTime).toLocaleDateString("pt-BR") : "N/D";
-      const limitFormatted = semaforo.dueDate ? semaforo.dueDate.toLocaleDateString("pt-BR") : "N/D";
-      const bucketName = bucketsMap[task.bucketId] || "Geral";
-      const safeEtag = task["@odata.etag"].replace(/"/g, '&quot;');
-
-      const cardHtml = `
-        <div class="card ${semaforo.class}">
-          <div>
-            <div class="card-header">
-              <p class="task-title">${task.title}</p>
-              <span class="badge ${badgeClass}">${statusLabel}</span>
-            </div>
-            <div class="meta" style="margin-top:8px;">
-              <span>📌 <strong>Bucket:</strong> ${bucketName}</span>
-              <span>👤 <strong>Responsável:</strong> ${assigneeName}</span>
-              <span>🕒 <strong>Abertura:</strong> ${createdFormatted}</span>
-              <span>🚨 <strong>Limite (${semaforo.label}):</strong> ${limitFormatted}</span>
-            </div>
-          </div>
-
-          <div class="actions">
-            <button class="secondary" onclick="openEditModal('${task.id}')">✏️ Editar / Detalhes</button>
-            ${!isDone ? `<button onclick="quickUpdateStatus('${task.id}', '${safeEtag}', 100)">✔ Concluir</button>` : ''}
-          </div>
-        </div>
-      `;
-
+      // Alimenta Visão Temporal
       if (!task.createdDateTime) {
         othersHtml += cardHtml; othersCount++;
       } else {
@@ -934,17 +1747,140 @@
     document.getElementById("count-month").innerText = monthCount;
     document.getElementById("count-others").innerText = othersCount;
 
-    gridWeek.innerHTML = weekCount > 0 ? weekHtml : "<p style='color:var(--text-muted); font-size:0.85rem;'>Nenhuma tarefa nesta semana.</p>";
-    gridMonth.innerHTML = monthCount > 0 ? monthHtml : "<p style='color:var(--text-muted); font-size:0.85rem;'>Nenhuma tarefa neste mês.</p>";
-    gridOthers.innerHTML = othersCount > 0 ? othersHtml : "<p style='color:var(--text-muted); font-size:0.85rem;'>Nenhuma tarefa anterior.</p>";
+    gridWeek.innerHTML = weekCount > 0 ? weekHtml : "<p style='color:var(--text-muted); font-size:12px;'>Nenhum chamado aberto esta semana.</p>";
+    gridMonth.innerHTML = monthCount > 0 ? monthHtml : "<p style='color:var(--text-muted); font-size:12px;'>Nenhum chamado aberto este mês.</p>";
+    gridOthers.innerHTML = othersCount > 0 ? othersHtml : "<p style='color:var(--text-muted); font-size:12px;'>Nenhum chamado anterior.</p>";
+
+    // Renderiza colunas Kanban
+    let kanbanHtml = "";
+    Object.entries(kanbanBuckets).forEach(([id, col]) => {
+      if (id === "geral" && col.cards.length === 0) return;
+      if (selectedBucket && id !== selectedBucket) return;
+      kanbanHtml += `
+        <div class="kanban-col">
+          <div class="kanban-col-header">
+            <span>${col.name}</span>
+            <span class="section-count">${col.cards.length}</span>
+          </div>
+          <div class="kanban-col-list">
+            ${col.cards.length ? col.cards.join("") : "<div style='text-align:center; color:var(--text-muted); padding:16px; font-size:12px;'>Sem chamados</div>"}
+          </div>
+        </div>
+      `;
+    });
+    kanbanWrapper.innerHTML = kanbanHtml;
   }
 
+  // =========================================================================
+  // TELA DE CALENDÁRIO DE PRAZOS MÁXIMOS
+  // =========================================================================
+  function changeCalendarMonth(delta) {
+    calendarRefDate = new Date(calendarRefDate.getFullYear(), calendarRefDate.getMonth() + delta, 1);
+    renderCalendar();
+  }
+
+  function resetCalendarToday() {
+    const now = new Date();
+    calendarRefDate = new Date(now.getFullYear(), now.getMonth(), 1);
+    renderCalendar();
+  }
+
+  function toDateKey(dateObj) {
+    const y = dateObj.getFullYear();
+    const m = String(dateObj.getMonth() + 1).padStart(2, "0");
+    const d = String(dateObj.getDate()).padStart(2, "0");
+    return `${y}-${m}-${d}`;
+  }
+
+  async function renderCalendar() {
+    const year = calendarRefDate.getFullYear();
+    const month = calendarRefDate.getMonth();
+    const statusFilter = document.getElementById("cal-filter-status").value;
+
+    const monthName = calendarRefDate.toLocaleDateString("pt-BR", { month: "long", year: "numeric" });
+    document.getElementById("cal-month-label").innerText = monthName;
+
+    // Agrupa chamados pela data de Prazo Máximo
+    const eventsByDate = {};
+    for (const task of allTasks) {
+      if (statusFilter === "open" && task.percentComplete === 100) continue;
+      if (statusFilter === "completed" && task.percentComplete !== 100) continue;
+
+      const semaforo = calculateSemaforo(task);
+      if (!semaforo.dueDate) continue;
+
+      const key = toDateKey(semaforo.dueDate);
+      if (!eventsByDate[key]) eventsByDate[key] = [];
+
+      const requesterName = await getRequesterName(task);
+      eventsByDate[key].push({
+        task,
+        semaforo,
+        requesterName
+      });
+    }
+
+    const firstDayOfMonth = new Date(year, month, 1);
+    const startWeekday = firstDayOfMonth.getDay(); // 0 (Dom) a 6 (Sáb)
+    const daysInMonth = new Date(year, month + 1, 0).getDate();
+    const daysInPrevMonth = new Date(year, month, 0).getDate();
+
+    const totalCells = Math.ceil((startWeekday + daysInMonth) / 7) * 7;
+    const todayKey = toDateKey(new Date());
+
+    let cellsHtml = "";
+    for (let i = 0; i < totalCells; i++) {
+      let cellDate;
+      let isOutside = false;
+
+      if (i < startWeekday) {
+        const dayNum = daysInPrevMonth - startWeekday + i + 1;
+        cellDate = new Date(year, month - 1, dayNum);
+        isOutside = true;
+      } else if (i >= startWeekday + daysInMonth) {
+        const dayNum = i - (startWeekday + daysInMonth) + 1;
+        cellDate = new Date(year, month + 1, dayNum);
+        isOutside = true;
+      } else {
+        const dayNum = i - startWeekday + 1;
+        cellDate = new Date(year, month, dayNum);
+      }
+
+      const dateKey = toDateKey(cellDate);
+      const isToday = dateKey === todayKey;
+      const dayEvents = eventsByDate[dateKey] || [];
+
+      const eventsHtml = dayEvents
+        .map(ev => {
+          const evClass = ev.semaforo.status;
+          const label = `${ev.task.title} (${ev.requesterName})`;
+          return `<div class="cal-event ${evClass}" title="${label.replace(/"/g, "&quot;")} — Clique para detalhes" onclick="openEditModal('${ev.task.id}')">${ev.task.title}</div>`;
+        })
+        .join("");
+
+      cellsHtml += `
+        <div class="calendar-day ${isOutside ? "outside" : ""} ${isToday ? "today" : ""}">
+          <div class="calendar-day-header">
+            <span class="calendar-day-num">${cellDate.getDate()}</span>
+            ${dayEvents.length > 0 ? `<span class="calendar-day-count">${dayEvents.length} prazo(s)</span>` : ""}
+          </div>
+          <div class="calendar-events">${eventsHtml}</div>
+        </div>
+      `;
+    }
+
+    document.getElementById("calendar-days-grid").innerHTML = cellsHtml;
+  }
+
+  // =========================================================================
+  // TELA DE SEMÁFORO SLA
+  // =========================================================================
   async function renderSemaforo() {
     const statusFilter = document.getElementById("semaforo-filter-status").value;
     const gridLate = document.getElementById("grid-semaforo-late");
     const gridOk = document.getElementById("grid-semaforo-ok");
 
-    gridLate.innerHTML = gridOk.innerHTML = "<p style='color:var(--text-muted); font-size:0.85rem;'>Calculando semáforo...</p>";
+    gridLate.innerHTML = gridOk.innerHTML = "<p style='color:var(--text-muted); font-size:12px;'>Calculando prazos...</p>";
 
     let filtered = allTasks.filter(t => {
       if (statusFilter === "open" && t.percentComplete === 100) return false;
@@ -956,41 +1892,16 @@
     let lateHtml = "", okHtml = "";
 
     for (const task of filtered) {
-      const assigneeName = await getAssigneeNames(task.assignments);
+      const requesterName = await getRequesterName(task);
       const semaforo = calculateSemaforo(task);
-      const bucketName = bucketsMap[task.bucketId] || "Geral";
-      const createdFormatted = task.createdDateTime ? new Date(task.createdDateTime).toLocaleDateString("pt-BR") : "N/D";
-      const limitFormatted = semaforo.dueDate ? semaforo.dueDate.toLocaleDateString("pt-BR") : "N/D";
-      const safeEtag = task["@odata.etag"].replace(/"/g, '&quot;');
-      const isDone = task.percentComplete === 100;
 
-      if (semaforo.status === 'late') countRed++;
-      else if (semaforo.status === 'warn') countYellow++;
+      if (semaforo.status === "late") countRed++;
+      else if (semaforo.status === "warn") countYellow++;
       else countGreen++;
 
-      const cardHtml = `
-        <div class="card ${semaforo.class}">
-          <div>
-            <div class="card-header">
-              <p class="task-title">${task.title}</p>
-              <span class="badge ${semaforo.status === 'late' ? 'danger' : ''}">${semaforo.label}</span>
-            </div>
-            <div class="meta" style="margin-top:8px;">
-              <span>📌 <strong>Bucket:</strong> ${bucketName}</span>
-              <span>👤 <strong>Responsável:</strong> ${assigneeName}</span>
-              <span>🕒 <strong>Abertura:</strong> ${createdFormatted}</span>
-              <span>🚨 <strong>Prazo Limite:</strong> ${limitFormatted}</span>
-            </div>
-          </div>
+      const cardHtml = buildTicketCardHtml(task, requesterName);
 
-          <div class="actions">
-            <button class="secondary" onclick="openEditModal('${task.id}')">✏️ Editar / Detalhes</button>
-            ${!isDone ? `<button onclick="quickUpdateStatus('${task.id}', '${safeEtag}', 100)">✔ Concluir</button>` : ''}
-          </div>
-        </div>
-      `;
-
-      if (semaforo.status === 'late' || semaforo.status === 'warn') {
+      if (semaforo.status === "late" || semaforo.status === "warn") {
         lateHtml += cardHtml;
       } else {
         okHtml += cardHtml;
@@ -1001,8 +1912,8 @@
     document.getElementById("kpi-yellow").innerText = countYellow;
     document.getElementById("kpi-green").innerText = countGreen;
 
-    gridLate.innerHTML = lateHtml || "<p style='color:var(--text-muted); font-size:0.85rem;'>Nenhum chamado em alerta ou atrasado! 🎉</p>";
-    gridOk.innerHTML = okHtml || "<p style='color:var(--text-muted); font-size:0.85rem;'>Nenhum chamado no prazo encontrado.</p>";
+    gridLate.innerHTML = lateHtml || "<p style='color:var(--text-muted); font-size:12px;'>Nenhum chamado em alerta ou atrasado.</p>";
+    gridOk.innerHTML = okHtml || "<p style='color:var(--text-muted); font-size:12px;'>Nenhum chamado no prazo encontrado.</p>";
   }
 
   async function quickUpdateStatus(taskId, etag, newPercent) {
@@ -1020,18 +1931,28 @@
     const task = allTasks.find(t => t.id === taskId);
     if (!task) return;
 
+    const semaforo = calculateSemaforo(task);
+    const defaultDue = task.dueDateTime
+      ? task.dueDateTime.split("T")[0]
+      : (semaforo.dueDate ? toDateKey(semaforo.dueDate) : "");
+
     document.getElementById("edit-task-id").value = task.id;
     document.getElementById("edit-task-etag").value = task["@odata.etag"];
     document.getElementById("edit-title").value = task.title;
     document.getElementById("edit-bucket").value = task.bucketId || "";
     document.getElementById("edit-progress").value = task.percentComplete;
-    document.getElementById("edit-due").value = task.dueDateTime ? task.dueDateTime.split("T")[0] : "";
+    document.getElementById("edit-due").value = defaultDue;
+    document.getElementById("edit-requester").value = "Carregando...";
     document.getElementById("edit-description").value = "Carregando descrição...";
 
     document.getElementById("edit-modal").showModal();
 
+    const requesterName = await getRequesterName(task);
+    document.getElementById("edit-requester").value = requesterName;
+
     try {
       const details = await graphFetch(`/planner/tasks/${taskId}/details`);
+      detailsCache[taskId] = details;
       document.getElementById("edit-description").value = details.description || "";
     } catch (error) {
       console.error("Erro ao carregar detalhes da tarefa:", error);
@@ -1077,7 +1998,7 @@
     const etag = document.getElementById("edit-task-etag").value;
     const taskTitle = document.getElementById("edit-title").value;
 
-    if (!confirm(`Deseja realmente cancelar/deletar a atividade "${taskTitle}"?`)) {
+    if (!confirm(`Deseja realmente excluir o chamado "${taskTitle}"?`)) {
       return;
     }
 
@@ -1091,7 +2012,7 @@
   }
 
   // =========================================================================
-  // MÓDULO DE GOVERNANÇA: POWER BI (APENAS PowerBIReport) & POWER AUTOMATE
+  // MÓDULO DE GOVERNANÇA: POWER BI & POWER AUTOMATE
   // =========================================================================
   const GOV_PBI_SCOPES = [
     "https://analysis.windows.net/powerbi/api/Workspace.Read.All",
@@ -1574,16 +2495,20 @@
   function switchGovSubTab(subTab) {
     govActiveSubTab = subTab;
     const isPbi = subTab === "pbi";
-    document.getElementById("gov-subtab-pbi").classList.toggle("active", isPbi);
-    document.getElementById("gov-subtab-flow").classList.toggle("active", !isPbi);
+
+    const btnPbi = document.getElementById("gov-subtab-pbi");
+    const btnFlow = document.getElementById("gov-subtab-flow");
+    btnPbi.className = isPbi ? "btn-primary" : "btn-secondary";
+    btnFlow.className = !isPbi ? "btn-primary" : "btn-secondary";
+
     document.getElementById("gov-panel-pbi").style.display = isPbi ? "block" : "none";
     document.getElementById("gov-panel-flow").style.display = isPbi ? "none" : "block";
-    document.getElementById("gov-filter-workspace").style.display = isPbi ? "block" : "none";
-    document.getElementById("gov-filter-sector").style.display = isPbi ? "none" : "block";
+    document.getElementById("gov-ws-field").style.display = isPbi ? "flex" : "none";
+    document.getElementById("gov-sector-field").style.display = isPbi ? "none" : "flex";
 
     const exportBtn = document.getElementById("gov-export-excel-btn");
     if (exportBtn) {
-      exportBtn.innerText = isPbi ? "📥 Baixar Excel (BIs)" : "📥 Baixar Excel (Fluxos)";
+      exportBtn.innerText = isPbi ? "Exportar Excel (BIs)" : "Exportar Excel (Fluxos)";
     }
 
     renderGovTables();
@@ -1695,7 +2620,6 @@
       return;
     }
 
-    // Fallback CSV compatível com Excel caso a biblioteca XLSX não tenha carregado
     const headers = Object.keys(rows[0]);
     const csvLines = [
       headers.map(h => `"${String(h).replace(/"/g, '""')}"`).join(";"),
@@ -1726,7 +2650,7 @@
           const staleClass = r.inactiveDays > 30 ? "gov-pill-warn" : "gov-pill-ok";
           return (
             "<tr>" +
-              '<td><a href="' + govEscapeHtml(r.webUrl) + '" target="_blank" style="color: var(--cmaa-green-dark); font-weight: 600; text-decoration: none;">' + govEscapeHtml(r.name) + "</a>" +
+              '<td><a href="' + govEscapeHtml(r.webUrl) + '" target="_blank" style="color: var(--cmaa-green); font-weight: 600; text-decoration: none;">' + govEscapeHtml(r.name) + "</a>" +
               '<span class="gov-submeta">Dataset por: ' + govEscapeHtml(r.configuredBy) + "</span></td>" +
               "<td>" + govEscapeHtml(r.workspace) + "</td>" +
               '<td><span class="gov-pill gov-pill-neutral">' + govEscapeHtml(r.role) + "</span></td>" +
@@ -1747,7 +2671,7 @@
     } else {
       tbodyFlow.innerHTML = filteredFlows
         .map(f => {
-          const errColor = f.errorCount > 0 ? "var(--danger)" : "var(--cmaa-charcoal)";
+          const errColor = f.errorCount > 0 ? "#dc2626" : "var(--text-primary)";
           return (
             "<tr>" +
               "<td><strong>" + govEscapeHtml(f.name) + "</strong><span class='gov-submeta'>Ambiente: " + govEscapeHtml(f.environment) + "</span></td>" +
@@ -1762,7 +2686,6 @@
         .join("");
     }
   }
-
 </script>
 </body>
 </html>
